@@ -125,6 +125,7 @@ static inline float dotf(const float *a, const float *b, int n) {
 
 static void run_episode(const float *P, const Episode *ep, Stats *st, int verbose) {
     chunk_t mem[MAXC + 1];
+    float pm[MAXC + 1][B];            /* bit j of mem[i] as +1 / -1, cached at append time */
     int n = 0;
     for (int t = 0; t < ep->len; t++) {
         int x = ep->tok[t];
@@ -137,13 +138,13 @@ static void run_episode(const float *P, const Episode *ep, Stats *st, int verbos
             float sc[MAXC], mx = -1e30f, z = 0;
             for (int i = 0; i < n; i++) {
                 float s = 0;
-                for (int j = 0; j < B; j++) s += BITPM(mem[i], j) * q[j];
+                for (int j = 0; j < B; j++) s += pm[i][j] * q[j];
                 sc[i] = s * 0.25f; if (sc[i] > mx) mx = sc[i];
             }
             for (int i = 0; i < n; i++) { sc[i] = expf(sc[i] - mx); z += sc[i]; }
             for (int i = 0; i < n; i++) {
                 float a = sc[i] / z;
-                for (int j = 0; j < B; j++) r[j] += a * BITPM(mem[i], j);
+                for (int j = 0; j < B; j++) r[j] += a * pm[i][j];
             }
         }
 
@@ -165,8 +166,8 @@ static void run_episode(const float *P, const Episode *ep, Stats *st, int verbos
         int m = 0;
         for (int i = 0; i < n; i++) {
             float s = P[O_BK];
-            for (int j = 0; j < B; j++) s += BITPM(mem[i], j) * kq[j];
-            if (s > 0) mem[m++] = mem[i];
+            for (int j = 0; j < B; j++) s += pm[i][j] * kq[j];
+            if (s > 0) { if (m != i) { mem[m] = mem[i]; memcpy(pm[m], pm[i], sizeof pm[i]); } m++; }
         }
         n = m;
 
@@ -175,6 +176,7 @@ static void run_episode(const float *P, const Episode *ep, Stats *st, int verbos
             chunk_t c = 0;
             for (int j = 0; j < B; j++)
                 if (dotf(P + O_WC + j * (D + B), in, D + B) + P[O_BC + j] > 0) c |= (chunk_t)1 << j;
+            for (int j = 0; j < B; j++) pm[n][j] = BITPM(c, j);
             mem[n++] = c;
             st->appends++;
             if (x >= K * NV + K) st->noise_appends++;
@@ -211,6 +213,7 @@ static double fitness(const float *P, Episode *eps, int neps) {
     return lp - LAMBDA * st.memsum / st.steps - ALPHA * (double)st.appends / st.steps;
 }
 
+static Stats last_eval;   /* statistics of the most recent evaluate() call */
 static void evaluate(const float *P, const char *name, int mode, int len, int neps, uint64_t seed) {
     Episode ep;
     int cap = len + 3 * K + 8;
@@ -225,6 +228,7 @@ static void evaluate(const float *P, const char *name, int mode, int len, int ne
            st.memsum / st.steps, st.memmax,
            st.noise_steps ? (double)st.noise_appends / st.noise_steps : 0.0,
            (double)st.appends / st.steps, (double)st.capped / st.steps);
+    last_eval = st;
     free(ep.tok); free(ep.tgt);
 }
 
@@ -232,13 +236,15 @@ static void evaluate(const float *P, const char *name, int mode, int len, int ne
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);   /* logs survive a killed run */
     int gens   = argc > 1 ? atoi(argv[1]) : 3000;
-    int pop    = 256;                 /* must be even (antithetic pairs) */
-    int neps   = 24;
-    float sigma = 0.08f, lr = 0.03f;
+    int pop    = (int)envd("POP", 256) & ~1;   /* must be even (antithetic pairs) */
+    int neps   = (int)envd("NEPS", 24);
+    float sigma = (float)envd("SIGMA", 0.08), lr = (float)envd("LR", 0.03);
+    int every  = (int)envd("EVERY", 250);      /* generations between progress reports */
     /* penalty schedule: 0 until LSTART*gens, linear ramp to the max at LFULL*gens */
     double lam_max = envd("LAMBDA_MAX", 0.005), alpha_max = envd("ALPHA_MAX", 0.0);
     double lstart = envd("LSTART", 0.5), lfull = envd("LFULL", 0.75);
     int gapmax = (int)envd("GAPMAX", 30);     /* longest noise gap in mode-1 training episodes */
+    printf("es: POP=%d NEPS=%d SIGMA=%g LR=%g\n", pop, neps, sigma, lr);
     printf("config: LAMBDA_MAX=%g ALPHA_MAX=%g LSTART=%g LFULL=%g GAPMAX=%d SEED=%g APPEND_BIAS=%s\n",
            lam_max, alpha_max, lstart, lfull, gapmax, envd("SEED", 12345),
            getenv("APPEND_BIAS") ? getenv("APPEND_BIAS") : "random");
@@ -261,6 +267,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < neps; i++) { eps[i].tok = malloc(sizeof(int) * epcap); eps[i].tgt = malloc(sizeof(int) * epcap); }
 
     printf("bitmem: %d params, chunk=%d bits, max %d chunks\n", NP, B, MAXC);
+    double t0 = omp_get_wtime();
     for (int gen = 1; gen <= gens; gen++) {
         /* fresh episodes each generation, shared by the whole population */
         for (int i = 0; i < neps; i++) {
@@ -313,7 +320,7 @@ int main(int argc, char **argv) {
             P[i] += lr * (m[i] / bc1) / (sqrtf(v[i] / bc2) + 1e-8f);
         }
 
-        if (gen % 250 == 0 || gen == 1) {
+        if (gen % every == 0 || gen == 1) {
             printf("gen %5d  fitness(center)=%.3f  lambda=%.4f alpha=%.4f\n", gen, fitness(P, eps, neps), LAMBDA, ALPHA);
             evaluate(P, "mixed stream", 0, 200, 50, 999);
             evaluate(P, "long gap", 1, 1000, 50, 777);
@@ -321,13 +328,28 @@ int main(int argc, char **argv) {
         }
     }
 
+    double t1 = omp_get_wtime();
+    /* EVAL=quick: short final evaluation; anything else: the full one */
+    int quick = getenv("EVAL") && strcmp(getenv("EVAL"), "quick") == 0;
     printf("\n=== final evaluation (unseen lengths, trained on <= 80) ===\n");
-    evaluate(P, "mixed stream", 0, 100, 200, 4242);
-    evaluate(P, "mixed stream", 0, 10000, 20, 4343);
-    evaluate(P, "long gap", 1, 10, 500, 5151);
-    evaluate(P, "long gap", 1, 1000, 200, 5252);
-    evaluate(P, "long gap", 1, 100000, 20, 5353);
-    evaluate(P, "long gap", 1, 1000000, 5, 5454);
+    Stats sm, sg;
+    if (quick) {
+        evaluate(P, "mixed stream", 0, 2000, 20, 4343);  sm = last_eval;
+        evaluate(P, "long gap", 1, 1000, 100, 5252);     sg = last_eval;
+    } else {
+        evaluate(P, "mixed stream", 0, 100, 200, 4242);
+        evaluate(P, "mixed stream", 0, 10000, 20, 4343); sm = last_eval;
+        evaluate(P, "long gap", 1, 10, 500, 5151);
+        evaluate(P, "long gap", 1, 1000, 200, 5252);     sg = last_eval;
+        evaluate(P, "long gap", 1, 100000, 20, 5353);
+        evaluate(P, "long gap", 1, 1000000, 5, 5454);
+    }
+    double t2 = omp_get_wtime();
+    /* one line per run, for tables: mixed-stream and long-gap results, then times */
+    printf("SUMMARY mixed_acc=%.1f mixed_mem=%.2f mixed_max=%d noise_app=%.3f gap_acc=%.1f gap_mem=%.2f gap_max=%d train_s=%.0f eval_s=%.0f\n",
+           100.0 * sm.correct / sm.ngets, sm.memsum / sm.steps, sm.memmax,
+           sm.noise_steps ? (double)sm.noise_appends / sm.noise_steps : 0.0,
+           100.0 * sg.correct / sg.ngets, sg.memsum / sg.steps, sg.memmax, t1 - t0, t2 - t1);
 
     printf("\n=== trace: memory contents step by step ===\n");
     Episode ep; ep.tok = malloc(sizeof(int) * 64); ep.tgt = malloc(sizeof(int) * 64);
