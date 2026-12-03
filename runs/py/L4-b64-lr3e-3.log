@@ -5,3 +5,53 @@ Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pyto
 step     1  loss=1.812  train acc= 27.2%  mem= 1.65  lambda=0.0000       0s
   mixed stream len=    200  acc= 25.90%  mem avg= 2.53 max=19  append/noise=0.385  append/step=0.435  at-cap=0.000
   long gap     len=   1000  acc= 23.00%  mem avg= 2.12 max=30  append/noise=0.170  append/step=0.173  at-cap=0.000
+step   100  loss=1.370  train acc= 28.4%  mem= 2.85  lambda=0.0000      21s
+  mixed stream len=    200  acc= 28.06%  mem avg= 3.95 max=16  append/noise=0.817  append/step=0.841  at-cap=0.000
+  long gap     len=   1000  acc= 31.00%  mem avg= 4.27 max=19  append/noise=0.792  append/step=0.792  at-cap=0.000
+step   200  loss=1.238  train acc= 42.6%  mem= 3.26  lambda=0.0000      41s
+  mixed stream len=    200  acc= 35.42%  mem avg= 5.39 max=31  append/noise=0.822  append/step=0.853  at-cap=0.000
+  long gap     len=   1000  acc= 38.50%  mem avg= 7.20 max=63  append/noise=0.720  append/step=0.721  at-cap=0.000
+step   300  loss=1.169  train acc= 43.4%  mem= 2.66  lambda=0.0000      63s
+  mixed stream len=    200  acc= 43.19%  mem avg= 3.76 max=15  append/noise=0.573  append/step=0.655  at-cap=0.000
+  long gap     len=   1000  acc= 39.50%  mem avg=10.56 max=56  append/noise=0.646  append/step=0.647  at-cap=0.000
+step   400  loss=1.088  train acc= 50.8%  mem= 4.78  lambda=0.0000      84s
+  mixed stream len=    200  acc= 45.14%  mem avg= 8.01 max=45  append/noise=0.859  append/step=0.885  at-cap=0.000
+  long gap     len=   1000  acc= 48.50%  mem avg=22.04 max=63  append/noise=0.808  append/step=0.809  at-cap=0.000
+step   500  loss=1.070  train acc= 51.2%  mem= 3.02  lambda=0.0000     105s
+  mixed stream len=    200  acc= 49.65%  mem avg= 5.59 max=23  append/noise=0.784  append/step=0.826  at-cap=0.000
+  long gap     len=   1000  acc= 53.50%  mem avg= 8.42 max=63  append/noise=0.738  append/step=0.740  at-cap=0.000
+step   600  loss=1.037  train acc= 52.5%  mem= 3.75  lambda=0.0000     126s
+  mixed stream len=    200  acc= 52.85%  mem avg= 5.33 max=39  append/noise=0.801  append/step=0.829  at-cap=0.000
+  long gap     len=   1000  acc= 56.00%  mem avg=20.87 max=63  append/noise=0.691  append/step=0.692  at-cap=0.000
+step   700  loss=1.131  train acc= 44.6%  mem= 1.49  lambda=0.0000     147s
+  mixed stream len=    200  acc= 47.08%  mem avg= 2.36 max=13  append/noise=0.604  append/step=0.657  at-cap=0.000
+  long gap     len=   1000  acc= 44.50%  mem avg= 2.85 max=11  append/noise=0.639  append/step=0.641  at-cap=0.000
+step   800  loss=1.019  train acc= 49.2%  mem= 1.45  lambda=0.0000     166s
+  mixed stream len=    200  acc= 51.04%  mem avg= 2.12 max=10  append/noise=0.618  append/step=0.659  at-cap=0.000
+  long gap     len=   1000  acc= 47.50%  mem avg= 2.37 max= 8  append/noise=0.701  append/step=0.702  at-cap=0.000
+step   900  loss=0.912  train acc= 52.7%  mem= 1.83  lambda=0.0000     187s
+  mixed stream len=    200  acc= 54.86%  mem avg= 3.13 max=12  append/noise=0.751  append/step=0.780  at-cap=0.000
+  long gap     len=   1000  acc= 58.00%  mem avg= 3.39 max= 8  append/noise=0.846  append/step=0.846  at-cap=0.000
+step  1000  loss=0.820  train acc= 58.8%  mem= 2.76  lambda=0.0000     206s
+  mixed stream len=    200  acc= 61.25%  mem avg= 3.88 max=27  append/noise=0.748  append/step=0.775  at-cap=0.000
+  long gap     len=   1000  acc= 55.00%  mem avg=11.60 max=63  append/noise=0.785  append/step=0.786  at-cap=0.000
+step  1100  loss=0.749  train acc= 60.9%  mem= 4.83  lambda=0.0000     227s
+  mixed stream len=    200  acc= 62.36%  mem avg=12.08 max=63  append/noise=0.842  append/step=0.859  at-cap=0.000
+  long gap     len=   1000  acc= 60.00%  mem avg=46.53 max=63  append/noise=0.238  append/step=0.243  at-cap=0.000
+step  1200  loss=0.658  train acc= 62.6%  mem= 4.73  lambda=0.0000     247s
+  mixed stream len=    200  acc= 61.53%  mem avg= 8.86 max=63  append/noise=0.911  append/step=0.913  at-cap=0.000
+  long gap     len=   1000  acc= 60.00%  mem avg=36.43 max=63  append/noise=0.564  append/step=0.567  at-cap=0.000
+step  1300  loss=0.808  train acc= 60.7%  mem= 3.86  lambda=0.0000     266s
+  mixed stream len=    200  acc= 62.64%  mem avg= 6.48 max=63  append/noise=0.847  append/step=0.867  at-cap=0.000
+  long gap     len=   1000  acc= 53.00%  mem avg= 8.48 max=63  append/noise=0.906  append/step=0.906  at-cap=0.000
+step  1400  loss=0.790  train acc= 62.2%  mem= 6.19  lambda=0.0000     287s
+  mixed stream len=    200  acc= 66.60%  mem avg=12.61 max=63  append/noise=0.853  append/step=0.872  at-cap=0.000
+  long gap     len=   1000  acc= 55.50%  mem avg=50.37 max=63  append/noise=0.225  append/step=0.231  at-cap=0.000
+step  1500  loss=0.576  train acc= 77.8%  mem= 7.61  lambda=0.0000     305s
+  mixed stream len=    200  acc= 73.75%  mem avg=12.74 max=63  append/noise=0.887  append/step=0.902  at-cap=0.000
+  long gap     len=   1000  acc= 65.00%  mem avg=37.66 max=63  append/noise=0.550  append/step=0.553  at-cap=0.000
+
+=== final evaluation (unseen lengths, trained on <= 80) ===
+  mixed stream len=   2000  acc= 71.18%  mem avg=15.74 max=63  append/noise=0.938  append/step=0.943  at-cap=0.000
+  long gap     len=   1000  acc= 70.75%  mem avg=43.68 max=63  append/noise=0.384  append/step=0.389  at-cap=0.000
+SUMMARY mixed_acc=71.2 mixed_mem=15.74 mixed_max=63 noise_app=0.938 gap_acc=70.8 gap_mem=43.68 gap_max=63 train_s=306 eval_s=2
