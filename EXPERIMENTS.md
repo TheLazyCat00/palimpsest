@@ -168,3 +168,32 @@ noise token adds roughly 20 chunks before the episode ends. At
 log-probability gained by answering a few more questions correctly.
 Only test sequences of 10k tokens let the junk reach the cap. ES ranks
 candidates by fitness, so a cost this small hardly changes the ranking.
+
+## Step 2: faster experiments
+
+**Design.**
+- Each chunk keeps a ±1 float copy of its bits, filled when the chunk is
+  appended, so reading and the keep decision are dot products. Results are
+  bit-identical to before (checked on 250 generations, seed 1).
+- `EVAL=quick` replaces the 3M-step final evaluation with a 2,000-token
+  mixed stream and a 1,000-token long gap.
+- A `SUMMARY` line at the end of each run gives accuracy, memory, appends
+  per noise token, and training and evaluation time.
+- `POP`, `NEPS`, `LR`, `SIGMA` and `EVERY` set the ES population, episodes
+  per generation, learning rate, noise size and report interval.
+- `runs/sweep.sh <name> <gens> [VAR=value ...]` trains seeds 1–4 in
+  parallel, one thread each, and prints their `SUMMARY` lines.
+
+**Results: cheaper ES does not learn.** `runs/batch4.sh`, 2,000 generations,
+`APPEND_BIAS=2`, default penalty schedule (on from generation 1,000):
+
+| config | cost per generation vs. 256 × 24 | mixed 2k accuracy, seeds 1–4 | time per run |
+| --- | --- | --- | --- |
+| S1: `POP=64 NEPS=16 LR=0.05` | 1/6 | 23.6, 29.4, 25.8, 31.6% | 2 min |
+| S2: `POP=64 NEPS=16 LR=0.1` | 1/6 | 24.2, 25.7, 24.4, 26.3% | 1.6 min |
+| S3: `POP=128 NEPS=16 LR=0.05` | 1/3 | 26.9, 26.8, 42.6, 31.3% | 4 min |
+
+Chance is 25%. For comparison, the 256 × 24 runs of step 1b reached 67–88%
+by generation 2,000. ES needs its large population to find a useful update
+direction for this model, so the experiment loop cannot get much faster
+while training stays ES.
