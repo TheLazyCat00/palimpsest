@@ -330,3 +330,22 @@ The rebuild model does not learn:
 - `R2`: the keep score is now the prototype's score plus the context term,
   whose weights start near zero, so the untrained model decides exactly
   like the prototype.
+
+- Isolation on seed 1 (`runs/py/diag-rebuild2.sh`, 400 updates, no
+  penalty). Training-batch accuracy at update 400, then final accuracy on
+  the 2k mixed stream:
+
+  | run | flips | context term in keep | new-parameter lr | update 400 | final |
+  | --- | --- | --- | --- | --- | --- |
+  | prototype (L2) | none | none | – | 58.4% | – |
+  | E1 | off | off | 1e-2 | 64.7% | 53.8% |
+  | E2 | on | off | 1e-2 | 31.0% | 31.3% |
+  | E3 | off | on | 1e-2 | 52.9% | 51.9% |
+  | E4 | on | on | 1e-3 | 49.2% | 41.7% |
+
+  With both new parts off, the rebuild model learns like the prototype, so
+  the shared code is sound. The flips break learning; the context term
+  does not. A straight-through gradient treats a flip as a small, smooth
+  change, but a flip is a hard switch that can destroy a stored fact. Every
+  bit of every live chunk receives such a gradient on every step, the flip
+  decisions drift, and each flip that fires corrupts memory.
