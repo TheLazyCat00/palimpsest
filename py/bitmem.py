@@ -218,7 +218,9 @@ class BitMemRebuild(BitMem):
         H2 = 32
         self.Wcq = r(B + D, B)                   # chunk-to-chunk attention query
         self.W2 = r(B + D + B + B, H2); self.b2 = r(H2)
-        self.wkeep = r(H2)                       # keep decision (bias self.bk)
+        # keep decision (bias self.bk = +1); near-zero weights, so the untrained
+        # model keeps every chunk instead of deleting a random fifth each step
+        self.wkeep = torch.nn.Parameter(0.01 * torch.randn(H2))
         # near-zero flip weights: the untrained model copies every chunk exactly,
         # and the flip gates still receive a gradient through their sigmoid
         self.Wflip = torch.nn.Parameter(0.01 * torch.randn(H2, B))
