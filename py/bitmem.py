@@ -119,34 +119,43 @@ class BitMem(torch.nn.Module):
                     alive=torch.zeros(n, MAXC, device=device),
                     wtime=torch.zeros(n, MAXC, device=device))
 
-    def step(self, st, x, t):
-        """One step for a batch. x: [N] token ids. Returns logits [N,NV], new
-        state, and the append gate [N] (for statistics and the append cost)."""
-        mem, alive = st["mem"], st["alive"]
-        e = self.E[x]                                          # [N,D]
-
-        # 1. READ: attention over live chunks
-        q = e @ self.Wq                                        # [N,B]
-        score = torch.einsum("ncb,nb->nc", mem, q) * 0.25      # [N,C]
+    def read(self, mem, alive, query):
+        """Attention over live chunks. query: [..., B] per row of mem [..., C, B].
+        Returns the attention-weighted sum of the live chunks' ±1 vectors."""
+        score = torch.einsum("...cb,...b->...c", mem, query) * 0.25
         live = alive.detach() > 0
-        m = torch.where(live, score, torch.full_like(score, -1e9)).max(1, keepdim=True).values
-        m = torch.where(live.any(1, keepdim=True), m, torch.zeros_like(m)).detach()
+        m = torch.where(live, score, torch.full_like(score, -1e9)).max(-1, keepdim=True).values
+        m = torch.where(live.any(-1, keepdim=True), m, torch.zeros_like(m)).detach()
         # m is the highest score among live chunks, so every live factor is
         # at most 1 and the best live chunk's factor is exactly 1. Deleted
         # chunks are clamped to 1 as well; they only matter for the gradient.
         w = alive * torch.exp(torch.clamp(score - m, max=0.0))
         # with live chunks the sum is at least 1; with none, the read is 0
-        r = torch.einsum("nc,ncb->nb", w, mem) / w.sum(1, keepdim=True).clamp(min=1.0)
+        return torch.einsum("...c,...cb->...b", w, mem) / w.sum(-1, keepdim=True).clamp(min=1.0)
+
+    def rebuild(self, mem, alive, e, r):
+        """KEEP / DELETE: each chunk is judged on its own bits and the token.
+        Returns the new mem, the new alive flags and the number of flipped bits."""
+        kq = e @ self.Wk
+        keep = hard_gate(self.bk + torch.einsum("ncb,nb->nc", mem, kq))
+        return mem, alive * keep, torch.zeros(mem.shape[0], device=mem.device)
+
+    def step(self, st, x, t):
+        """One step for a batch. x: [N] token ids. Returns logits [N,NV], the new
+        state, the append gate [N] and the flipped bits per row [N]."""
+        mem, alive = st["mem"], st["alive"]
+        e = self.E[x]                                          # [N,D]
+
+        # 1. READ
+        r = self.read(mem, alive, e @ self.Wq)                 # [N,B]
 
         # 2. PREDICT
         inp = torch.cat([e, r], 1)                             # [N,D+B]
         h = torch.tanh(inp @ self.W1 + self.b1)
         logits = h @ self.Wo + self.bo
 
-        # 3. KEEP / DELETE
-        kq = e @ self.Wk
-        keep = hard_gate(self.bk + torch.einsum("ncb,nb->nc", mem, kq))
-        alive = alive * keep
+        # 3. REBUILD the existing chunks
+        mem, alive, flips = self.rebuild(mem, alive, e, r)
 
         # 4. APPEND into the free slot written longest ago
         g = hard_gate(inp @ self.Wa + self.ba)                 # [N]
@@ -158,7 +167,8 @@ class BitMem(torch.nn.Module):
         alive = alive * (1 - onehot) + onehot * g[:, None]
         wtime = torch.where(onehot > 0, torch.full_like(st["wtime"], float(t)), st["wtime"])
         appended = g * onehot.sum(1)
-        return logits, dict(mem=mem, alive=alive, wtime=wtime), appended
+        return logits, dict(mem=mem, alive=alive, wtime=wtime), appended, flips
+
 
     def run(self, tok, tgt, valid):
         """Run a padded batch. Returns summed log p over GETs, GET count, correct
@@ -169,10 +179,10 @@ class BitMem(torch.nn.Module):
         st = self.init_state(n, tok.device)
         z = lambda: torch.zeros((), device=tok.device)
         logp_sum, mem_sum, app_sum = z(), z(), z()
-        ngets, correct, noise_steps, noise_app, capped = z(), z(), z(), z(), z()
+        ngets, correct, noise_steps, noise_app, capped, flips = z(), z(), z(), z(), z(), z()
         memmax = z()
         for t in range(T):
-            logits, st, appended = self.step(st, tok[:, t], t)
+            logits, st, appended, fl = self.step(st, tok[:, t], t)
             v = valid[:, t]
             q = ((tgt[:, t] >= 0) & (v > 0)).float()           # 1 for scored GET tokens
             y = tgt[:, t].clamp(min=0)
@@ -188,10 +198,51 @@ class BitMem(torch.nn.Module):
                 noise_steps = noise_steps + noise.sum()
                 noise_app = noise_app + (appended.detach() * noise).sum()
                 capped = capped + ((size.detach() >= MAXC).float() * v).sum()
+                flips = flips + (fl * v).sum()
                 memmax = torch.maximum(memmax, (size.detach() * v).max())
         stats = dict(noise_steps=float(noise_steps), noise_app=float(noise_app),
-                     capped=float(capped), memmax=int(memmax))
+                     capped=float(capped), memmax=int(memmax), flips=float(flips))
         return logp_sum, int(ngets), int(correct), mem_sum, app_sum, stats
+
+
+class BitMemRebuild(BitMem):
+    """The rebuild stage from DESIGN.md. Each chunk attends over the live
+    chunks, then a small network on [chunk; token; context; read] decides
+    whether to keep it and which of its bits to flip. A kept chunk becomes
+    old XOR mask; the flip biases start negative, so the initial model copies
+    every chunk unchanged."""
+
+    def __init__(self, append_bias=0.0, flip_bias=-2.0):
+        super().__init__(append_bias)
+        r = lambda *shape: torch.nn.Parameter(0.3 * torch.randn(*shape))
+        H2 = 32
+        self.Wcq = r(B + D, B)                   # chunk-to-chunk attention query
+        self.W2 = r(B + D + B + B, H2); self.b2 = r(H2)
+        self.wkeep = r(H2)                       # keep decision (bias self.bk)
+        # near-zero flip weights: the untrained model copies every chunk exactly,
+        # and the flip gates still receive a gradient through their sigmoid
+        self.Wflip = torch.nn.Parameter(0.01 * torch.randn(H2, B))
+        self.bflip = torch.nn.Parameter(torch.full((B,), float(flip_bias)))
+
+    def rebuild(self, mem, alive, e, r):
+        n, c, _ = mem.shape
+        ee = e[:, None, :].expand(n, c, D)
+        # each chunk reads the live chunks (itself included) with its own query;
+        # same weighting as read(), computed as one batched matrix product
+        q = torch.cat([mem, ee], -1) @ self.Wcq                          # [N,C,B]
+        score = torch.bmm(q, mem.transpose(1, 2)) * 0.25                 # [N,C(query),C(key)]
+        live = (alive.detach() > 0)[:, None, :]
+        m = torch.where(live, score, torch.full_like(score, -1e9)).max(-1, keepdim=True).values
+        m = torch.where(live.any(-1, keepdim=True), m, torch.zeros_like(m)).detach()
+        w = alive[:, None, :] * torch.exp(torch.clamp(score - m, max=0.0))
+        ctx = torch.bmm(w, mem) / w.sum(-1, keepdim=True).clamp(min=1.0)  # [N,C,B]
+        u = torch.tanh(torch.cat([mem, ee, ctx, r[:, None, :].expand(n, c, B)], -1) @ self.W2 + self.b2)
+        keep = hard_gate(u @ self.wkeep + self.bk)                       # [N,C]
+        live = (alive.detach() > 0).float()
+        flip = hard_gate(u @ self.Wflip + self.bflip) * live[..., None]  # [N,C,B]
+        mem = mem * (1 - 2 * flip)            # XOR in the ±1 encoding: flipping negates a bit
+        flips = (flip.detach() * keep.detach()[..., None]).sum((1, 2))
+        return mem, alive * keep, flips
 
 
 # ---- evaluation ----
@@ -203,10 +254,10 @@ def evaluate(model, name, mode, length, neps, seed, device):
     steps = float(valid.sum())
     res = dict(acc=100.0 * correct / max(ngets, 1), mem=float(mem_sum) / steps, max=s["memmax"],
                noise_app=s["noise_app"] / max(s["noise_steps"], 1), app=float(app_sum) / steps,
-               cap=s["capped"] / steps)
+               cap=s["capped"] / steps, flips=s["flips"] / steps)
     print(f"  {name:12s} len={length:7d}  acc={res['acc']:6.2f}%  mem avg={res['mem']:5.2f} "
           f"max={res['max']:2d}  append/noise={res['noise_app']:.3f}  append/step={res['app']:.3f}  "
-          f"at-cap={res['cap']:.3f}", flush=True)
+          f"at-cap={res['cap']:.3f}  flips/step={res['flips']:.2f}", flush=True)
     return res
 
 
@@ -221,6 +272,9 @@ def main():
     ap.add_argument("--lfull", type=float, default=0.75, help="fraction of training where the costs reach their max")
     ap.add_argument("--gapmax", type=int, default=30, help="longest noise gap in long-gap training episodes")
     ap.add_argument("--append-bias", type=float, default=0.0, help="initial append gate bias")
+    ap.add_argument("--model", choices=["prototype", "rebuild"], default="prototype",
+                    help="prototype: per-chunk keep/delete; rebuild: chunks attend to each other, keep/delete and flip bits")
+    ap.add_argument("--flip-bias", type=float, default=-2.0, help="initial flip bias (rebuild model)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--every", type=int, default=100, help="updates between progress reports")
     ap.add_argument("--eval", choices=["quick", "full"], default="quick")
@@ -233,7 +287,9 @@ def main():
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
     dev = torch.device(a.device)
-    model = BitMem(a.append_bias).to(dev)
+    model = (BitMemRebuild(a.append_bias, a.flip_bias) if a.model == "rebuild"
+             else BitMem(a.append_bias)).to(dev)
+    print(f"parameters: {sum(p.numel() for p in model.parameters())}", flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr)
     print(f"config: {vars(a)}", flush=True)
 
@@ -268,7 +324,7 @@ def main():
     t2 = time.time()
     print(f"SUMMARY mixed_acc={sm['acc']:.1f} mixed_mem={sm['mem']:.2f} mixed_max={sm['max']} "
           f"noise_app={sm['noise_app']:.3f} gap_acc={sg['acc']:.1f} gap_mem={sg['mem']:.2f} "
-          f"gap_max={sg['max']} train_s={t1 - t0:.0f} eval_s={t2 - t1:.0f}", flush=True)
+          f"gap_max={sg['max']} flips={sm['flips']:.2f} train_s={t1 - t0:.0f} eval_s={t2 - t1:.0f}", flush=True)
     if a.weights:
         torch.save(model.state_dict(), a.weights)
 
