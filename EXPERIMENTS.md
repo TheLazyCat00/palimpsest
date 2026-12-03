@@ -349,3 +349,20 @@ The rebuild model does not learn:
   change, but a flip is a hard switch that can destroy a stored fact. Every
   bit of every live chunk receives such a gradient on every step, the flip
   decisions drift, and each flip that fires corrupts memory.
+
+- `R3`: rebuild with the context term and flips off (`--flip-bias -30`),
+  seeds 1–4, 2,000 updates, no penalty (`runs/py/sweep.sh
+  R3-rebuild-ctx-noflips`), 35 minutes per run on one CPU thread:
+
+  | seed | 2k mixed | 1k gap | average / max memory, mixed |
+  | --- | --- | --- | --- |
+  | 1 | 79.6% | 100% | 62.1 / 63 |
+  | 2 | 68.2% | 63.0% | 5.7 / 25 |
+  | 3 | 85.2% | 90.0% | 24.9 / 63 |
+  | 4 | 99.3% | 99.2% | 19.2 / 63 |
+
+  Every seed learns, and seed 4 is the most accurate gradient-trained run so
+  far. Training is unsteady: training-batch accuracy swings by 20–30 points
+  between checkpoints (seed 2: 79%, 51%, 41%, 74%, 51%, 76% from update
+  1,000 on). Without a penalty, junk fills memory in three of four seeds.
+  `P0` runs the prototype with the same settings as the baseline.
