@@ -239,13 +239,17 @@ int main(int argc, char **argv) {
     double lam_max = envd("LAMBDA_MAX", 0.005), alpha_max = envd("ALPHA_MAX", 0.0);
     double lstart = envd("LSTART", 0.5), lfull = envd("LFULL", 0.75);
     int gapmax = (int)envd("GAPMAX", 30);     /* longest noise gap in mode-1 training episodes */
-    printf("config: LAMBDA_MAX=%g ALPHA_MAX=%g LSTART=%g LFULL=%g GAPMAX=%d SEED=%g\n",
-           lam_max, alpha_max, lstart, lfull, gapmax, envd("SEED", 12345));
+    printf("config: LAMBDA_MAX=%g ALPHA_MAX=%g LSTART=%g LFULL=%g GAPMAX=%d SEED=%g APPEND_BIAS=%s\n",
+           lam_max, alpha_max, lstart, lfull, gapmax, envd("SEED", 12345),
+           getenv("APPEND_BIAS") ? getenv("APPEND_BIAS") : "random");
 
     float *P = malloc(sizeof(float) * NP);
     uint64_t s = (uint64_t)envd("SEED", 12345);   /* init, episodes and ES noise */
     for (int i = 0; i < NP; i++) P[i] = 0.3f * nrand(&s);
     P[O_BK] = 1.0f;                   /* start by keeping everything */
+    /* APPEND_BIAS: start the append gate open, so training begins from a
+       model that writes (unset = random gate, as before) */
+    if (getenv("APPEND_BIAS")) P[O_BA] = (float)envd("APPEND_BIAS", 0);
 
     float *m = calloc(NP, sizeof(float)), *v = calloc(NP, sizeof(float)), *g = malloc(sizeof(float) * NP);
     float *noise = malloc(sizeof(float) * (size_t)(pop / 2) * NP);
