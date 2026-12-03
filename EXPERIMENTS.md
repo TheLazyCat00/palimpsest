@@ -253,3 +253,50 @@ step, while the benefit of a chunk reaches its keep decisions only through
 the `GET` tokens that read it. The dense penalty gradient outweighs the
 sparse benefit, and deleting a chunk lowers the penalty faster than not
 writing it does.
+
+**Smaller memory costs and an append cost** (prototype model,
+`runs/py/sweep.sh <name> --steps 2000 --batch 64 --lr 1e-2` plus the
+options below, default schedule). Final accuracy on the 2k mixed stream for
+seeds 1–4, then appends per noise token:
+
+| run | options | 2k mixed accuracy | appends per noise token |
+| --- | --- | --- | --- |
+| G1 | `--lambda-max 0.005` | 54.8, 39.1, 46.2, 49.2% | 0.35–0.49 |
+| G2 | `--lambda-max 0.001` | 34.5, 51.2, 68.5, 78.1% | 0.55–0.89 |
+| G3 | `--lambda-max 0.0003` | 46.8, 77.7, 98.8, 47.2% | 0.64–1.00 |
+| G4 | `--lambda-max 0 --alpha-max 0.02` | 86.6, 83.9, 71.5, 74.4% | 0.35, 0.77, 0.10, 0.12 |
+
+Without a penalty the same setting reaches 80–95% and appends on almost
+every noise token.
+
+- A smaller memory cost does less damage but still costs accuracy on most
+  seeds, and it does not reduce junk writes.
+- A cost on appends alone keeps accuracy close to the unpenalised runs and
+  reduces junk writes to 10–12% of noise tokens on seeds 3 and 4. It acts
+  on writing, where the junk comes from, instead of on keeping.
+- Junk remains: seed 2 still writes on 77% of noise tokens, and memory
+  reaches the 64-chunk cap on the mixed stream in three of four seeds.
+
+## Step 4: the rebuild model
+
+**Design.** `--model rebuild` replaces the keep/delete stage with the
+rebuild stage from `DESIGN.md`; reading, predicting and appending stay the
+same as in the prototype.
+
+1. Each chunk attends over the live chunks, itself included, with a query
+   computed from its own bits and the token.
+2. A network with 32 hidden units takes the chunk's bits, the token
+   vector, the chunk's attention result and the global read vector.
+3. It outputs a keep decision and 16 flip decisions. A kept chunk becomes
+   the old chunk XOR the flip mask; in the ±1 encoding a flip negates a
+   bit.
+
+The flip weights start near zero and the flip biases at −2, so the untrained
+model copies every chunk unchanged while the flip gates still receive a
+gradient. A first version started with larger flip weights and flipped about
+30 bits per step before training. The model has 5,798 parameters against
+2,646 for the prototype, and a step costs about 4 times as much on the CPU,
+because every chunk attends over all 64 slots. The output adds `flips/step`,
+the number of bits flipped in kept chunks per step.
+
+**Results.** (pending: `R0-rebuild-nopenalty`, seeds 1–4, no penalty)
