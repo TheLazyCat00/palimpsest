@@ -4,8 +4,11 @@
 name=$1; shift
 cd "$(dirname "$0")/../.."
 PY=${PY:-python}
+# logs grow in runs/py/running/ (ignored by git) and move to runs/py/ when done
+mkdir -p runs/py/running
 for seed in 1 2 3 4; do
-  $PY py/bitmem.py --threads 1 --seed $seed "$@" > runs/py/$name-s$seed.log 2>&1 &
+  ( $PY py/bitmem.py --threads 1 --seed $seed "$@" > runs/py/running/$name-s$seed.log 2>&1
+    mv runs/py/running/$name-s$seed.log runs/py/ ) &
 done
 wait
 echo "== $name $*"

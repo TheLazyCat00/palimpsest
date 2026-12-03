@@ -4,3 +4,4 @@ runs/smoke.log
 .venv/
 __pycache__/
 *.pt
+runs/py/running/
