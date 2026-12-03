@@ -212,8 +212,11 @@ class BitMemRebuild(BitMem):
     old XOR mask; the flip biases start negative, so the initial model copies
     every chunk unchanged."""
 
-    def __init__(self, append_bias=0.0, flip_bias=-2.0, keep_bias=1.0):
+    NEW = ("Wcq", "W2", "b2", "wkeep", "Wflip", "bflip")   # parameters the prototype lacks
+
+    def __init__(self, append_bias=0.0, flip_bias=-2.0, keep_bias=1.0, keep_context=True):
         super().__init__(append_bias, keep_bias)
+        self.keep_context = keep_context
         r = lambda *shape: torch.nn.Parameter(0.3 * torch.randn(*shape))
         H2 = 32
         self.Wcq = r(B + D, B)                   # chunk-to-chunk attention query
@@ -243,7 +246,8 @@ class BitMemRebuild(BitMem):
         # context term whose weights start near zero: the untrained model
         # decides exactly like the prototype, and training adds context
         proto = torch.einsum("ncb,nb->nc", mem, e @ self.Wk)
-        keep = hard_gate(self.bk + proto + u @ self.wkeep)               # [N,C]
+        ctx_term = u @ self.wkeep if self.keep_context else 0.0
+        keep = hard_gate(self.bk + proto + ctx_term)                     # [N,C]
         live = (alive.detach() > 0).float()
         flip = hard_gate(u @ self.Wflip + self.bflip) * live[..., None]  # [N,C,B]
         mem = mem * (1 - 2 * flip)            # XOR in the ±1 encoding: flipping negates a bit
@@ -282,6 +286,9 @@ def main():
                     help="prototype: per-chunk keep/delete; rebuild: chunks attend to each other, keep/delete and flip bits")
     ap.add_argument("--flip-bias", type=float, default=-2.0, help="initial flip bias (rebuild model)")
     ap.add_argument("--keep-bias", type=float, default=1.0, help="initial keep bias")
+    ap.add_argument("--no-keep-context", action="store_true", help="rebuild model: keep score without the context term")
+    ap.add_argument("--new-lr-scale", type=float, default=1.0,
+                    help="rebuild model: learning-rate factor for the parameters the prototype lacks")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--every", type=int, default=100, help="updates between progress reports")
     ap.add_argument("--eval", choices=["quick", "full"], default="quick")
@@ -294,10 +301,13 @@ def main():
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
     dev = torch.device(a.device)
-    model = (BitMemRebuild(a.append_bias, a.flip_bias, a.keep_bias) if a.model == "rebuild"
-             else BitMem(a.append_bias, a.keep_bias)).to(dev)
+    model = (BitMemRebuild(a.append_bias, a.flip_bias, a.keep_bias, not a.no_keep_context)
+             if a.model == "rebuild" else BitMem(a.append_bias, a.keep_bias)).to(dev)
     print(f"parameters: {sum(p.numel() for p in model.parameters())}", flush=True)
-    opt = torch.optim.Adam(model.parameters(), lr=a.lr)
+    new = [p for n, p in model.named_parameters() if n in getattr(model, "NEW", ())]
+    old = [p for n, p in model.named_parameters() if n not in getattr(model, "NEW", ())]
+    groups = [dict(params=old, lr=a.lr)] + ([dict(params=new, lr=a.lr * a.new_lr_scale)] if new else [])
+    opt = torch.optim.Adam(groups, lr=a.lr)
     print(f"config: {vars(a)}", flush=True)
 
     t0 = time.time()

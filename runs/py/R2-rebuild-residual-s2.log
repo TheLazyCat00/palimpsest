@@ -1,0 +1,21 @@
+parameters: 5798
+config: {'steps': 2000, 'batch': 64, 'lr': 0.01, 'lambda_max': 0.005, 'alpha_max': 0.0, 'lstart': 2.0, 'lfull': 3.0, 'gapmax': 30, 'append_bias': 0.0, 'model': 'rebuild', 'flip_bias': -2.0, 'keep_bias': 1.0, 'seed': 2, 'every': 200, 'eval': 'quick', 'device': 'cpu', 'threads': 1, 'weights': ''}
+/home/user/palimpsest/py/bitmem.py:320: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  f"mem={float(mem_sum / steps):5.2f}  lambda={lam:.4f}  {time.time() - t0:6.0f}s", flush=True)
+step     1  loss=1.764  train acc= 23.4%  mem= 1.22  lambda=0.0000       1s
+  mixed stream len=    200  acc= 24.10%  mem avg= 1.01 max= 7  append/noise=0.300  append/step=0.261  at-cap=0.000  flips/step=0.00
+  long gap     len=   1000  acc= 25.50%  mem avg= 1.42 max= 8  append/noise=0.045  append/step=0.046  at-cap=0.000  flips/step=0.00
+step   200  loss=1.401  train acc= 29.1%  mem= 1.21  lambda=0.0000     196s
+  mixed stream len=    200  acc= 25.76%  mem avg= 1.24 max= 6  append/noise=0.586  append/step=0.566  at-cap=0.000  flips/step=2.01
+  long gap     len=   1000  acc= 19.00%  mem avg= 1.23 max= 7  append/noise=0.273  append/step=0.276  at-cap=0.000  flips/step=1.08
+step   400  loss=1.409  train acc= 23.4%  mem= 0.66  lambda=0.0000     390s
+  mixed stream len=    200  acc= 26.60%  mem avg= 0.70 max= 5  append/noise=0.264  append/step=0.236  at-cap=0.000  flips/step=2.06
+  long gap     len=   1000  acc= 19.50%  mem avg= 0.74 max= 6  append/noise=0.260  append/step=0.260  at-cap=0.000  flips/step=2.24
+step   600  loss=1.382  train acc= 26.5%  mem= 0.44  lambda=0.0000     578s
+  mixed stream len=    200  acc= 25.07%  mem avg= 0.46 max= 3  append/noise=0.292  append/step=0.265  at-cap=0.000  flips/step=1.08
+  long gap     len=   1000  acc= 23.50%  mem avg= 0.43 max= 2  append/noise=0.283  append/step=0.283  at-cap=0.000  flips/step=0.87
+step   800  loss=1.383  train acc= 30.6%  mem= 1.40  lambda=0.0000     768s
+  mixed stream len=    200  acc= 23.54%  mem avg= 1.39 max= 6  append/noise=0.461  append/step=0.453  at-cap=0.000  flips/step=4.39
+  long gap     len=   1000  acc= 21.00%  mem avg= 1.48 max= 8  append/noise=0.446  append/step=0.446  at-cap=0.000  flips/step=4.84
+Terminated
