@@ -1,0 +1,272 @@
+"""bitmem prototype trained with gradients (PyTorch).
+
+The model and the key-value task match bitmem.c: one token per step, a memory
+of 16-bit chunks, keep/delete decisions per chunk and at most one append per
+step. Every decision is hard in the forward pass. The backward pass uses the
+straight-through estimator: it differentiates each hard decision as if it
+were the probability behind it.
+
+The memory is a fixed array of MAXC slots, each with an `alive` flag (1 = the
+chunk is in memory). Deleting a chunk sets its flag to 0 and leaves its bits
+in the slot. Reads weight each slot by its flag, so a deleted chunk changes
+nothing in the forward pass, but the gradient of the read with respect to
+the flag still reports how keeping the chunk would have changed the
+prediction. An append writes into the free slot that was written longest
+ago, so a deleted chunk keeps supplying that gradient for as long as possible.
+
+Run: python py/bitmem.py --help
+"""
+import argparse
+import time
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+# ---- task (same as bitmem.c) ----
+K, NV, NNOISE = 4, 4, 4
+V = K * NV + K + NNOISE
+
+
+def tok_set(k, v): return k * NV + v
+def tok_get(k): return K * NV + k
+def tok_noise(i): return K * NV + K + i
+
+
+def is_noise(tok): return tok >= K * NV + K
+
+
+def gen_episode(rng, length, mode):
+    """Return (tokens, targets); target is the value for GET tokens, else -1.
+
+    mode 0: mixed stream of `length` tokens.
+    mode 1: 2K sets (all keys, then overwrites), `length` noise tokens, K gets.
+    """
+    tok, tgt = [], []
+    val = [0] * K
+    isset = [False] * K
+    if mode == 0:
+        for _ in range(length):
+            u = rng.random()
+            if u < 0.15:
+                k, v = rng.integers(K), rng.integers(NV)
+                val[k], isset[k] = v, True
+                tok.append(tok_set(k, v)); tgt.append(-1)
+            elif u < 0.30 and any(isset):
+                k = rng.choice([i for i in range(K) if isset[i]])
+                tok.append(tok_get(k)); tgt.append(val[k])
+            else:
+                tok.append(tok_noise(rng.integers(NNOISE))); tgt.append(-1)
+    else:
+        for i in range(2 * K):
+            k = i if i < K else rng.integers(K)
+            v = rng.integers(NV)
+            val[k] = v
+            tok.append(tok_set(k, v)); tgt.append(-1)
+        for _ in range(length):
+            tok.append(tok_noise(rng.integers(NNOISE))); tgt.append(-1)
+        for k in range(K):
+            tok.append(tok_get(k)); tgt.append(val[k])
+    return tok, tgt
+
+
+def make_batch(episodes, device):
+    """Pad episodes to one length. Returns tok [N,T], tgt [N,T], valid [N,T]."""
+    n, t = len(episodes), max(len(e[0]) for e in episodes)
+    tok = np.full((n, t), tok_noise(0), dtype=np.int64)
+    tgt = np.full((n, t), -1, dtype=np.int64)
+    valid = np.zeros((n, t), dtype=np.float32)
+    for i, (et, eg) in enumerate(episodes):
+        tok[i, :len(et)] = et
+        tgt[i, :len(eg)] = eg
+        valid[i, :len(et)] = 1
+    return (torch.from_numpy(tok).to(device), torch.from_numpy(tgt).to(device),
+            torch.from_numpy(valid).to(device))
+
+
+# ---- straight-through estimators ----
+def hard_gate(logit):
+    """Forward: 1 if logit > 0 else 0. Backward: gradient of sigmoid(logit)."""
+    p = torch.sigmoid(logit)
+    return (logit > 0).float() + p - p.detach()
+
+
+def hard_sign(logit):
+    """Forward: +1 if logit > 0 else -1. Backward: gradient of tanh(logit)."""
+    s = torch.tanh(logit)
+    return torch.where(logit > 0, 1.0, -1.0) + s - s.detach()
+
+
+# ---- model ----
+D, B, H, MAXC = 16, 16, 32, 64
+
+
+class BitMem(torch.nn.Module):
+    def __init__(self, append_bias=0.0):
+        super().__init__()
+        r = lambda *shape: torch.nn.Parameter(0.3 * torch.randn(*shape))
+        self.E = r(V, D)            # token embeddings
+        self.Wq = r(D, B)           # read query
+        self.W1 = r(D + B, H); self.b1 = r(H)
+        self.Wo = r(H, NV); self.bo = r(NV)
+        self.Wk = r(D, B)           # keep/delete query
+        self.bk = torch.nn.Parameter(torch.tensor(1.0))   # start by keeping everything
+        self.Wa = r(D + B); self.ba = torch.nn.Parameter(torch.tensor(float(append_bias)))
+        self.Wc = r(D + B, B); self.bc = r(B)
+
+    def init_state(self, n, device):
+        return dict(mem=torch.zeros(n, MAXC, B, device=device),
+                    alive=torch.zeros(n, MAXC, device=device),
+                    wtime=torch.zeros(n, MAXC, device=device))
+
+    def step(self, st, x, t):
+        """One step for a batch. x: [N] token ids. Returns logits [N,NV], new
+        state, and the append gate [N] (for statistics and the append cost)."""
+        mem, alive = st["mem"], st["alive"]
+        e = self.E[x]                                          # [N,D]
+
+        # 1. READ: attention over live chunks
+        q = e @ self.Wq                                        # [N,B]
+        score = torch.einsum("ncb,nb->nc", mem, q) * 0.25      # [N,C]
+        live = alive.detach() > 0
+        m = torch.where(live, score, torch.full_like(score, -1e9)).max(1, keepdim=True).values
+        m = torch.where(live.any(1, keepdim=True), m, torch.zeros_like(m)).detach()
+        # m is the highest score among live chunks, so every live factor is
+        # at most 1 and the best live chunk's factor is exactly 1. Deleted
+        # chunks are clamped to 1 as well; they only matter for the gradient.
+        w = alive * torch.exp(torch.clamp(score - m, max=0.0))
+        # with live chunks the sum is at least 1; with none, the read is 0
+        r = torch.einsum("nc,ncb->nb", w, mem) / w.sum(1, keepdim=True).clamp(min=1.0)
+
+        # 2. PREDICT
+        inp = torch.cat([e, r], 1)                             # [N,D+B]
+        h = torch.tanh(inp @ self.W1 + self.b1)
+        logits = h @ self.Wo + self.bo
+
+        # 3. KEEP / DELETE
+        kq = e @ self.Wk
+        keep = hard_gate(self.bk + torch.einsum("ncb,nb->nc", mem, kq))
+        alive = alive * keep
+
+        # 4. APPEND into the free slot written longest ago
+        g = hard_gate(inp @ self.Wa + self.ba)                 # [N]
+        bits = hard_sign(inp @ self.Wc + self.bc)              # [N,B]
+        free = alive.detach() == 0
+        slot = torch.where(free, st["wtime"], torch.full_like(st["wtime"], 1e9)).argmin(1)
+        onehot = F.one_hot(slot, MAXC).float() * free.any(1, keepdim=True).float()
+        mem = mem * (1 - onehot[..., None]) + onehot[..., None] * bits[:, None, :]
+        alive = alive * (1 - onehot) + onehot * g[:, None]
+        wtime = torch.where(onehot > 0, torch.full_like(st["wtime"], float(t)), st["wtime"])
+        appended = g * onehot.sum(1)
+        return logits, dict(mem=mem, alive=alive, wtime=wtime), appended
+
+    def run(self, tok, tgt, valid):
+        """Run a padded batch. Returns summed log p over GETs, GET count and
+        memory statistics; the sums keep their gradients."""
+        n, T = tok.shape
+        st = self.init_state(n, tok.device)
+        logp_sum = tok.new_zeros((), dtype=torch.float32)
+        mem_sum = logp_sum.clone(); app_sum = logp_sum.clone()
+        ngets = correct = 0
+        stats = dict(noise_steps=0.0, noise_app=0.0, capped=0.0, memmax=0)
+        for t in range(T):
+            logits, st, appended = self.step(st, tok[:, t], t)
+            v = valid[:, t]
+            q = (tgt[:, t] >= 0) & (v > 0)
+            if q.any():
+                lp = F.log_softmax(logits[q], 1)
+                logp_sum = logp_sum + lp.gather(1, tgt[q, t][:, None]).sum()
+                ngets += int(q.sum()); correct += int((logits[q].argmax(1) == tgt[q, t]).sum())
+            size = st["alive"].sum(1)
+            mem_sum = mem_sum + (size * v).sum()
+            app_sum = app_sum + (appended * v).sum()
+            with torch.no_grad():
+                noise = is_noise(tok[:, t]).float() * v
+                stats["noise_steps"] += float(noise.sum())
+                stats["noise_app"] += float((appended.detach() * noise).sum())
+                stats["capped"] += float(((size.detach() >= MAXC).float() * v).sum())
+                stats["memmax"] = max(stats["memmax"], int((size.detach() * v).max()))
+        return logp_sum, ngets, correct, mem_sum, app_sum, stats
+
+
+# ---- evaluation ----
+@torch.no_grad()
+def evaluate(model, name, mode, length, neps, seed, device):
+    rng = np.random.default_rng(seed)
+    tok, tgt, valid = make_batch([gen_episode(rng, length, mode) for _ in range(neps)], device)
+    logp, ngets, correct, mem_sum, app_sum, s = model.run(tok, tgt, valid)
+    steps = float(valid.sum())
+    res = dict(acc=100.0 * correct / max(ngets, 1), mem=float(mem_sum) / steps, max=s["memmax"],
+               noise_app=s["noise_app"] / max(s["noise_steps"], 1), app=float(app_sum) / steps,
+               cap=s["capped"] / steps)
+    print(f"  {name:12s} len={length:7d}  acc={res['acc']:6.2f}%  mem avg={res['mem']:5.2f} "
+          f"max={res['max']:2d}  append/noise={res['noise_app']:.3f}  append/step={res['app']:.3f}  "
+          f"at-cap={res['cap']:.3f}", flush=True)
+    return res
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--steps", type=int, default=2000, help="training updates")
+    ap.add_argument("--batch", type=int, default=256, help="episodes per update")
+    ap.add_argument("--lr", type=float, default=3e-3)
+    ap.add_argument("--lambda-max", type=float, default=0.005, help="cost per chunk held, per step")
+    ap.add_argument("--alpha-max", type=float, default=0.0, help="cost per append, per step")
+    ap.add_argument("--lstart", type=float, default=0.5, help="fraction of training where the costs start ramping")
+    ap.add_argument("--lfull", type=float, default=0.75, help="fraction of training where the costs reach their max")
+    ap.add_argument("--gapmax", type=int, default=30, help="longest noise gap in long-gap training episodes")
+    ap.add_argument("--append-bias", type=float, default=0.0, help="initial append gate bias")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--every", type=int, default=100, help="updates between progress reports")
+    ap.add_argument("--eval", choices=["quick", "full"], default="quick")
+    ap.add_argument("--device", default="cpu", help="cpu or cuda")
+    ap.add_argument("--threads", type=int, default=0, help="CPU threads (0 = PyTorch default)")
+    ap.add_argument("--weights", default="", help="file to save the trained parameters to")
+    a = ap.parse_args()
+
+    if a.threads: torch.set_num_threads(a.threads)
+    torch.manual_seed(a.seed)
+    rng = np.random.default_rng(a.seed)
+    dev = torch.device(a.device)
+    model = BitMem(a.append_bias).to(dev)
+    opt = torch.optim.Adam(model.parameters(), lr=a.lr)
+    print(f"config: {vars(a)}", flush=True)
+
+    t0 = time.time()
+    for it in range(1, a.steps + 1):
+        eps = [gen_episode(rng, 20 + rng.integers(60), 0) if i % 2 == 0
+               else gen_episode(rng, 2 + rng.integers(a.gapmax - 1), 1) for i in range(a.batch)]
+        tok, tgt, valid = make_batch(eps, dev)
+        ramp = min(max((it / a.steps - a.lstart) / (a.lfull - a.lstart), 0.0), 1.0)
+        lam, alpha = a.lambda_max * ramp, a.alpha_max * ramp
+
+        logp, ngets, correct, mem_sum, app_sum, _ = model.run(tok, tgt, valid)
+        steps = valid.sum()
+        loss = -logp / max(ngets, 1) + lam * mem_sum / steps + alpha * app_sum / steps
+        opt.zero_grad(); loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+
+        if it % a.every == 0 or it == 1:
+            print(f"step {it:5d}  loss={float(loss):.3f}  train acc={100.0 * correct / max(ngets, 1):5.1f}%  "
+                  f"mem={float(mem_sum / steps):5.2f}  lambda={lam:.4f}  {time.time() - t0:6.0f}s", flush=True)
+            evaluate(model, "mixed stream", 0, 200, 50, 999, dev)
+            evaluate(model, "long gap", 1, 1000, 50, 777, dev)
+    t1 = time.time()
+
+    print("\n=== final evaluation (unseen lengths, trained on <= 80) ===", flush=True)
+    sm = evaluate(model, "mixed stream", 0, 2000, 20, 4343, dev)
+    sg = evaluate(model, "long gap", 1, 1000, 100, 5252, dev)
+    if a.eval == "full":
+        sm = evaluate(model, "mixed stream", 0, 10000, 20, 4344, dev)
+        evaluate(model, "long gap", 1, 100000, 20, 5353, dev)
+    t2 = time.time()
+    print(f"SUMMARY mixed_acc={sm['acc']:.1f} mixed_mem={sm['mem']:.2f} mixed_max={sm['max']} "
+          f"noise_app={sm['noise_app']:.3f} gap_acc={sg['acc']:.1f} gap_mem={sg['mem']:.2f} "
+          f"gap_max={sg['max']} train_s={t1 - t0:.0f} eval_s={t2 - t1:.0f}", flush=True)
+    if a.weights:
+        torch.save(model.state_dict(), a.weights)
+
+
+if __name__ == "__main__":
+    main()
