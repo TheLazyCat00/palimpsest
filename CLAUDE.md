@@ -1,6 +1,13 @@
 # bitmem — recurrent model with a self-managed bit-list memory
 
-## Idea
+- Target design (byte-level model, rebuild step, training, open questions):
+  `DESIGN.md`. Read it before changing the model.
+- Every experiment, with its command and results: `EXPERIMENTS.md`. Add a
+  section for each new experiment and commit it with the code.
+- `runs/run.sh` trains one run, `runs/sweep.sh` trains seeds 1–4 in
+  parallel; the environment switches are listed in `EXPERIMENTS.md`.
+
+## Idea (the `bitmem.c` prototype)
 A sequence model with no fixed context window. Its only persistent state is a
 variable-length list of bit-packed chunks (`uint16_t`). Each step the model:
 1. READ: attends over the chunks with a query from the current token
@@ -41,12 +48,9 @@ nothing was learned. Moving the write path to read [token; read] directly fixed
 learning.
 
 ## Next steps
-1. Fix junk writes: switch the penalty on earlier/harder, train with longer
-   gaps (so junk actually costs), maybe add a direct penalty on appends.
-2. Confirm memory size settles near K regardless of sequence length.
-3. Then: character-level text on a small book, track memory size over time.
-4. For anything LM-sized, ES won't scale → gradient training with
-   straight-through / Gumbel estimators (manual backprop in C).
+The plan is in `DESIGN.md` (section "Plan"). Results after these notes were
+written, including the finding that the initial append gate decides between
+collapse and learning, are in `EXPERIMENTS.md`.
 
 ## Owner preferences
 Manuel: self-taught developer, likes understanding systems structurally and
