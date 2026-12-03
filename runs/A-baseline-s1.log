@@ -1,0 +1,5 @@
+config: LAMBDA_MAX=0.005 ALPHA_MAX=0 LSTART=0.5 LFULL=0.75 GAPMAX=30 SEED=1
+bitmem: 2646 params, chunk=16 bits, max 64 chunks
+gen     1  fitness(center)=-1.724  lambda=0.0000 alpha=0.0000
+  mixed stream len=    200  acc= 27.34%  mem avg= 1.02 max= 6  append/noise=0.281  append/step=0.236  at-cap=0.000
+  long gap     len=   1000  acc= 20.50%  mem avg= 0.99 max= 2  append/noise=0.009  append/step=0.010  at-cap=0.000

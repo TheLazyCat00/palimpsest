@@ -239,11 +239,11 @@ int main(int argc, char **argv) {
     double lam_max = envd("LAMBDA_MAX", 0.005), alpha_max = envd("ALPHA_MAX", 0.0);
     double lstart = envd("LSTART", 0.5), lfull = envd("LFULL", 0.75);
     int gapmax = (int)envd("GAPMAX", 30);     /* longest noise gap in mode-1 training episodes */
-    printf("config: LAMBDA_MAX=%g ALPHA_MAX=%g LSTART=%g LFULL=%g GAPMAX=%d\n",
-           lam_max, alpha_max, lstart, lfull, gapmax);
+    printf("config: LAMBDA_MAX=%g ALPHA_MAX=%g LSTART=%g LFULL=%g GAPMAX=%d SEED=%g\n",
+           lam_max, alpha_max, lstart, lfull, gapmax, envd("SEED", 12345));
 
     float *P = malloc(sizeof(float) * NP);
-    uint64_t s = 12345;
+    uint64_t s = (uint64_t)envd("SEED", 12345);   /* init, episodes and ES noise */
     for (int i = 0; i < NP; i++) P[i] = 0.3f * nrand(&s);
     P[O_BK] = 1.0f;                   /* start by keeping everything */
 
