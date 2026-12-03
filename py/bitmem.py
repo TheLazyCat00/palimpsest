@@ -102,7 +102,7 @@ D, B, H, MAXC = 16, 16, 32, 64
 
 
 class BitMem(torch.nn.Module):
-    def __init__(self, append_bias=0.0):
+    def __init__(self, append_bias=0.0, keep_bias=1.0):
         super().__init__()
         r = lambda *shape: torch.nn.Parameter(0.3 * torch.randn(*shape))
         self.E = r(V, D)            # token embeddings
@@ -110,7 +110,7 @@ class BitMem(torch.nn.Module):
         self.W1 = r(D + B, H); self.b1 = r(H)
         self.Wo = r(H, NV); self.bo = r(NV)
         self.Wk = r(D, B)           # keep/delete query
-        self.bk = torch.nn.Parameter(torch.tensor(1.0))   # start by keeping everything
+        self.bk = torch.nn.Parameter(torch.tensor(float(keep_bias)))   # start by keeping everything
         self.Wa = r(D + B); self.ba = torch.nn.Parameter(torch.tensor(float(append_bias)))
         self.Wc = r(D + B, B); self.bc = r(B)
 
@@ -212,8 +212,8 @@ class BitMemRebuild(BitMem):
     old XOR mask; the flip biases start negative, so the initial model copies
     every chunk unchanged."""
 
-    def __init__(self, append_bias=0.0, flip_bias=-2.0):
-        super().__init__(append_bias)
+    def __init__(self, append_bias=0.0, flip_bias=-2.0, keep_bias=1.0):
+        super().__init__(append_bias, keep_bias)
         r = lambda *shape: torch.nn.Parameter(0.3 * torch.randn(*shape))
         H2 = 32
         self.Wcq = r(B + D, B)                   # chunk-to-chunk attention query
@@ -277,6 +277,7 @@ def main():
     ap.add_argument("--model", choices=["prototype", "rebuild"], default="prototype",
                     help="prototype: per-chunk keep/delete; rebuild: chunks attend to each other, keep/delete and flip bits")
     ap.add_argument("--flip-bias", type=float, default=-2.0, help="initial flip bias (rebuild model)")
+    ap.add_argument("--keep-bias", type=float, default=1.0, help="initial keep bias")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--every", type=int, default=100, help="updates between progress reports")
     ap.add_argument("--eval", choices=["quick", "full"], default="quick")
@@ -289,8 +290,8 @@ def main():
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
     dev = torch.device(a.device)
-    model = (BitMemRebuild(a.append_bias, a.flip_bias) if a.model == "rebuild"
-             else BitMem(a.append_bias)).to(dev)
+    model = (BitMemRebuild(a.append_bias, a.flip_bias, a.keep_bias) if a.model == "rebuild"
+             else BitMem(a.append_bias, a.keep_bias)).to(dev)
     print(f"parameters: {sum(p.numel() for p in model.parameters())}", flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr)
     print(f"config: {vars(a)}", flush=True)
