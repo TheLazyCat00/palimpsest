@@ -197,3 +197,59 @@ Chance is 25%. For comparison, the 256 × 24 runs of step 1b reached 67–88%
 by generation 2,000. ES needs its large population to find a useful update
 direction for this model, so the experiment loop cannot get much faster
 while training stays ES.
+
+## Step 3: gradient training (PyTorch)
+
+**Design.** `py/bitmem.py` ports the `bitmem.c` model and task to PyTorch.
+The forward pass makes every decision hard; the backward pass uses the
+straight-through estimator: it differentiates each hard decision as if it
+were the probability behind it (sigmoid for gates, tanh for bits). The
+memory is 64 slots with an `alive` flag. A deleted chunk keeps its bits in
+its slot with weight 0, so the gradient still measures how keeping it would
+have changed later reads. Appends go to the free slot written longest ago.
+`python py/bitmem.py --help` lists the options; `runs/py/sweep.sh` trains
+seeds 1–4 in parallel. PyTorch 2.15 (CPU), one thread per run.
+
+The first version produced NaN after a few updates: with an empty memory,
+the read divided by 1e-6, and the gradient for deleted chunks overflowed.
+The read now clamps each attention factor to at most 1 and divides by at
+least 1, which leaves the forward pass unchanged whenever memory holds a
+live chunk.
+
+**Learning rate and batch size** (`runs/py/lr-sweep.sh`, seed 1, no memory
+penalty). Accuracy on the 2k mixed stream and the 1k long gap:
+
+| run | updates | accuracy | time |
+| --- | --- | --- | --- |
+| batch 256, lr 1e-2 | 600 | 86.4% / 87.8% | 4.6 min |
+| batch 64, lr 1e-2 | 1500 | 89.5% / 95.2% | 5.1 min |
+| batch 64, lr 3e-2 | 1500 | 45.3% / 39.8% (unstable) | 5.2 min |
+| batch 64, lr 3e-3 | 1500 | 71.2% / 70.8% | 5.1 min |
+
+ES needed about 28 CPU-minutes (7 minutes on 4 threads) to reach similar
+accuracy; gradients need about 5 CPU-minutes. Without a penalty, every run
+appends on almost every noise token.
+
+**Memory penalty** (`runs/py/sweep.sh G1-penalty --steps 2000 --batch 64
+--lr 1e-2`, default schedule: off until update 1,000, then ramping to
+λ = 0.005 at update 1,500):
+
+| seed | accuracy at update 1,000 (training batch) | final accuracy, 2k mixed / 1k gap | appends per noise token |
+| --- | --- | --- | --- |
+| 1 | 79.8% | 54.8% / 57.5% | 0.35 |
+| 2 | 56.5% | 39.1% / 35.2% | 0.42 |
+| 3 | 85.1% | 46.2% / 47.8% | 0.49 |
+| 4 | 86.6% | 49.2% / 39.8% | 0.40 |
+
+- All four seeds learn before the penalty starts, with the append gate at
+  its random initial value. ES collapsed on half the seeds under the same
+  initialisation.
+- The penalty removes useful memory, not junk. Memory shrinks to 1–2
+  chunks, fewer than the 4 facts need, accuracy drops by 25–40 points, and
+  the model still appends on 35–49% of noise tokens.
+
+A likely cause: the penalty's gradient reaches every keep decision on every
+step, while the benefit of a chunk reaches its keep decisions only through
+the `GET` tokens that read it. The dense penalty gradient outweighs the
+sparse benefit, and deleting a chunk lowers the penalty faster than not
+writing it does.

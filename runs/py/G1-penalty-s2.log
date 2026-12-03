@@ -32,3 +32,11 @@ step  1600  loss=1.038  train acc= 47.5%  mem= 1.13  lambda=0.0050     349s
 step  1800  loss=1.079  train acc= 48.4%  mem= 1.71  lambda=0.0050     430s
   mixed stream len=    200  acc= 46.94%  mem avg= 1.82 max=14  append/noise=0.556  append/step=0.581  at-cap=0.000
   long gap     len=   1000  acc= 43.00%  mem avg= 2.54 max=20  append/noise=0.600  append/step=0.602  at-cap=0.000
+step  2000  loss=1.144  train acc= 41.9%  mem= 0.88  lambda=0.0050     492s
+  mixed stream len=    200  acc= 35.49%  mem avg= 1.01 max=61  append/noise=0.324  append/step=0.386  at-cap=0.000
+  long gap     len=   1000  acc= 37.00%  mem avg= 3.28 max=63  append/noise=0.463  append/step=0.466  at-cap=0.000
+
+=== final evaluation (unseen lengths, trained on <= 80) ===
+  mixed stream len=   2000  acc= 39.10%  mem avg= 1.06 max=51  append/noise=0.420  append/step=0.472  at-cap=0.000
+  long gap     len=   1000  acc= 35.25%  mem avg= 1.37 max=63  append/noise=0.461  append/step=0.464  at-cap=0.000
+SUMMARY mixed_acc=39.1 mixed_mem=1.06 mixed_max=51 noise_app=0.420 gap_acc=35.2 gap_mem=1.37 gap_max=63 train_s=493 eval_s=3
