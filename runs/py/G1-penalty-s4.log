@@ -1,0 +1,7 @@
+config: {'steps': 2000, 'batch': 64, 'lr': 0.01, 'lambda_max': 0.005, 'alpha_max': 0.0, 'lstart': 0.5, 'lfull': 0.75, 'gapmax': 30, 'append_bias': 0.0, 'seed': 4, 'every': 200, 'eval': 'quick', 'device': 'cpu', 'threads': 1, 'weights': ''}
+/home/user/palimpsest/py/bitmem.py:251: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print(f"step {it:5d}  loss={float(loss):.3f}  train acc={100.0 * correct / max(ngets, 1):5.1f}%  "
+step     1  loss=1.908  train acc= 19.2%  mem= 5.98  lambda=0.0000       0s
+  mixed stream len=    200  acc= 26.53%  mem avg= 5.79 max=43  append/noise=0.481  append/step=0.481  at-cap=0.000
+  long gap     len=   1000  acc= 24.50%  mem avg=32.32 max=63  append/noise=0.254  append/step=0.258  at-cap=0.000
