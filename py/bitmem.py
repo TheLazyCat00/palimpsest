@@ -311,7 +311,7 @@ def main():
         opt.step()
 
         if it % a.every == 0 or it == 1:
-            print(f"step {it:5d}  loss={float(loss):.3f}  train acc={100.0 * correct / max(ngets, 1):5.1f}%  "
+            print(f"step {it:5d}  loss={float(loss.detach()):.3f}  train acc={100.0 * correct / max(ngets, 1):5.1f}%  "
                   f"mem={float(mem_sum / steps):5.2f}  lambda={lam:.4f}  {time.time() - t0:6.0f}s", flush=True)
             evaluate(model, "mixed stream", 0, 200, 50, 999, dev)
             evaluate(model, "long gap", 1, 1000, 50, 777, dev)
