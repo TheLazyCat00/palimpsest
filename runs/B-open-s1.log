@@ -1,0 +1,87 @@
+config: LAMBDA_MAX=0.01 ALPHA_MAX=0.02 LSTART=0.25 LFULL=0.5 GAPMAX=100 SEED=1 APPEND_BIAS=2
+bitmem: 2646 params, chunk=16 bits, max 64 chunks
+gen     1  fitness(center)=-1.606  lambda=0.0000 alpha=0.0000
+  mixed stream len=    200  acc= 25.27%  mem avg= 5.32 max=22  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=   1000  acc= 18.50%  mem avg=15.50 max=64  append/noise=0.994  append/step=0.994  at-cap=0.009
+gen   250  fitness(center)=-1.465  lambda=0.0000 alpha=0.0000
+  mixed stream len=    200  acc= 28.06%  mem avg= 4.59 max=29  append/noise=1.000  append/step=0.998  at-cap=0.000
+  long gap     len=   1000  acc= 28.50%  mem avg= 4.95 max=36  append/noise=1.000  append/step=1.000  at-cap=0.000
+gen   500  fitness(center)=-1.139  lambda=0.0000 alpha=0.0000
+  mixed stream len=    200  acc= 44.74%  mem avg= 3.19 max=17  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=   1000  acc= 40.00%  mem avg= 2.78 max=18  append/noise=1.000  append/step=1.000  at-cap=0.000
+gen   750  fitness(center)=-0.984  lambda=0.0000 alpha=0.0000
+  mixed stream len=    200  acc= 48.03%  mem avg= 3.58 max=18  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=   1000  acc= 45.50%  mem avg= 3.30 max=18  append/noise=1.000  append/step=1.000  at-cap=0.000
+gen  1000  fitness(center)=-0.824  lambda=0.0000 alpha=0.0000
+  mixed stream len=    200  acc= 58.77%  mem avg= 5.53 max=30  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=   1000  acc= 52.00%  mem avg= 5.38 max=32  append/noise=1.000  append/step=1.000  at-cap=0.000
+gen  1250  fitness(center)=-0.748  lambda=0.0025 alpha=0.0050
+  mixed stream len=    200  acc= 63.21%  mem avg= 5.90 max=35  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=   1000  acc= 65.50%  mem avg= 6.00 max=33  append/noise=1.000  append/step=1.000  at-cap=0.000
+gen  1500  fitness(center)=-0.887  lambda=0.0050 alpha=0.0100
+  mixed stream len=    200  acc= 63.64%  mem avg= 5.61 max=35  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=   1000  acc= 60.00%  mem avg= 5.94 max=33  append/noise=1.000  append/step=1.000  at-cap=0.000
+gen  1750  fitness(center)=-1.023  lambda=0.0075 alpha=0.0150
+  mixed stream len=    200  acc= 61.56%  mem avg= 3.98 max=17  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=   1000  acc= 60.00%  mem avg= 4.01 max=22  append/noise=1.000  append/step=1.000  at-cap=0.000
+gen  2000  fitness(center)=-0.752  lambda=0.0100 alpha=0.0200
+  mixed stream len=    200  acc= 64.21%  mem avg= 3.51 max=14  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=   1000  acc= 68.00%  mem avg= 3.54 max=14  append/noise=1.000  append/step=1.000  at-cap=0.000
+gen  2250  fitness(center)=-0.769  lambda=0.0100 alpha=0.0200
+  mixed stream len=    200  acc= 64.85%  mem avg= 3.37 max=15  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=   1000  acc= 68.50%  mem avg= 3.28 max=12  append/noise=1.000  append/step=1.000  at-cap=0.000
+gen  2500  fitness(center)=-0.629  lambda=0.0100 alpha=0.0200
+  mixed stream len=    200  acc= 66.36%  mem avg= 3.53 max=15  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=   1000  acc= 71.00%  mem avg= 3.48 max=12  append/noise=1.000  append/step=1.000  at-cap=0.000
+gen  2750  fitness(center)=-0.678  lambda=0.0100 alpha=0.0200
+  mixed stream len=    200  acc= 64.78%  mem avg= 3.54 max=15  append/noise=1.000  append/step=0.966  at-cap=0.000
+  long gap     len=   1000  acc= 67.00%  mem avg= 3.53 max=11  append/noise=1.000  append/step=0.999  at-cap=0.000
+gen  3000  fitness(center)=-0.476  lambda=0.0100 alpha=0.0200
+  mixed stream len=    200  acc= 67.22%  mem avg= 4.51 max=16  append/noise=1.000  append/step=0.985  at-cap=0.000
+  long gap     len=   1000  acc= 73.00%  mem avg= 3.66 max=12  append/noise=1.000  append/step=0.999  at-cap=0.000
+gen  3250  fitness(center)=-0.561  lambda=0.0100 alpha=0.0200
+  mixed stream len=    200  acc= 69.43%  mem avg= 3.74 max=15  append/noise=1.000  append/step=0.973  at-cap=0.000
+  long gap     len=   1000  acc= 75.00%  mem avg= 3.65 max=12  append/noise=1.000  append/step=0.999  at-cap=0.000
+gen  3500  fitness(center)=-0.619  lambda=0.0100 alpha=0.0200
+  mixed stream len=    200  acc= 67.93%  mem avg= 4.54 max=19  append/noise=1.000  append/step=0.980  at-cap=0.000
+  long gap     len=   1000  acc= 69.00%  mem avg= 4.43 max=18  append/noise=1.000  append/step=0.999  at-cap=0.000
+gen  3750  fitness(center)=-0.565  lambda=0.0100 alpha=0.0200
+  mixed stream len=    200  acc= 68.72%  mem avg= 4.23 max=13  append/noise=1.000  append/step=0.966  at-cap=0.000
+  long gap     len=   1000  acc= 72.50%  mem avg= 4.13 max=13  append/noise=1.000  append/step=0.999  at-cap=0.000
+gen  4000  fitness(center)=-0.470  lambda=0.0100 alpha=0.0200
+  mixed stream len=    200  acc= 75.52%  mem avg= 5.09 max=20  append/noise=1.000  append/step=0.966  at-cap=0.000
+  long gap     len=   1000  acc= 83.00%  mem avg= 4.77 max=14  append/noise=1.000  append/step=0.999  at-cap=0.000
+
+=== final evaluation (unseen lengths, trained on <= 80) ===
+  mixed stream len=    100  acc= 76.65%  mem avg= 4.47 max=16  append/noise=1.000  append/step=0.964  at-cap=0.000
+  mixed stream len=  10000  acc= 77.24%  mem avg= 6.31 max=21  append/noise=1.000  append/step=0.962  at-cap=0.000
+  long gap     len=     10  acc= 76.75%  mem avg= 4.66 max=13  append/noise=1.000  append/step=0.944  at-cap=0.000
+  long gap     len=   1000  acc= 77.25%  mem avg= 4.97 max=15  append/noise=1.000  append/step=0.999  at-cap=0.000
+  long gap     len= 100000  acc= 82.50%  mem avg= 4.78 max=16  append/noise=1.000  append/step=1.000  at-cap=0.000
+  long gap     len=1000000  acc= 80.00%  mem avg= 5.33 max=15  append/noise=1.000  append/step=1.000  at-cap=0.000
+
+=== trace: memory contents step by step ===
+t=  0 tok=noise     mem[1]: c534
+t=  1 tok=SET(3,3)  mem[1]: c114
+t=  2 tok=noise     mem[2]: c114 c134
+t=  3 tok=GET(3)    mem[3]: c114 c134 c134
+t=  4 tok=noise     mem[2]: c114 c134
+t=  5 tok=noise     mem[3]: c114 c134 c134
+t=  6 tok=noise     mem[2]: c114 c134
+t=  7 tok=GET(3)    mem[3]: c114 c134 c134
+t=  8 tok=noise     mem[2]: c114 c134
+t=  9 tok=noise     mem[2]: c114 c134
+t= 10 tok=noise     mem[2]: c114 c134
+t= 11 tok=GET(3)    mem[3]: c114 c134 c134
+t= 12 tok=noise     mem[2]: c114 c134
+t= 13 tok=noise     mem[2]: c114 c134
+t= 14 tok=noise     mem[2]: c114 c134
+t= 15 tok=noise     mem[2]: c114 c134
+t= 16 tok=noise     mem[2]: c114 c134
+t= 17 tok=noise     mem[2]: c114 c134
+t= 18 tok=noise     mem[2]: c114 c134
+t= 19 tok=noise     mem[2]: c114 c134
+t= 20 tok=GET(3)    mem[3]: c114 c134 c134
+t= 21 tok=noise     mem[2]: c114 c134
+t= 22 tok=noise     mem[2]: c114 c134
+t= 23 tok=noise     mem[2]: c114 c134

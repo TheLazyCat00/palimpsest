@@ -124,3 +124,47 @@ cost of 0.02 did not stop this turnover.
    begins by writing.
 2. Junk in runs that learn (1 of 2 learning seeds for each setting).
    Only worth measuring once every seed learns.
+
+## Step 1b: start the append gate open
+
+**Design.** `APPEND_BIAS` sets the starting bias of the append gate
+(`P[O_BA]`); unset keeps the random value, as before. With
+`APPEND_BIAS=2`, seeds 1 and 3 start with 16–30 chunks in memory at
+generation 1, against 0–1 before. Script: `runs/batch3.sh`, settings A and B
+from step 1 on seeds 1–4, about 9 minutes per run.
+
+**Results.** Final evaluation on the 10k mixed stream and the 1M-token long
+gap: accuracy, average / maximum memory, appends per noise token. The 1M
+test asks only 20 questions, so its accuracy is ±10 percentage points.
+
+| run | mixed 10k | long gap 1M |
+| --- | --- | --- |
+| A seed 1 | 99.9%, 4.3 / 14, 0.50 | 100%, 5.3 / 15, 0.50 |
+| A seed 2 | 66.9%, 49.7 / 64, 0.69 | 90%, 7.4 / 47, 1.00 |
+| A seed 3 | 81.4%, 35.3 / 64, 0.85 | 85%, 64 / 64 (full) |
+| A seed 4 | 43.5%, 59.2 / 64, 0.05 | 90%, 64 / 64 (full) |
+| B seed 1 | 77.2%, 6.3 / 21, 1.00 | 80%, 5.3 / 15, 1.00 |
+| B seed 2 | 65.9%, 48.0 / 64, 0.23 | 95%, 6.0 / 8, 0.25 |
+| B seed 3 | 41.2%, 57.2 / 64, 0.22 | 90%, 64 / 64 (full) |
+| B seed 4 | 60.7%, 45.6 / 64, 0.37 | 90%, 5.8 / 25, 0.50 |
+
+"Full" marks a memory that stays at the 64-chunk cap for the whole test.
+The append counter counts only appends that happened, so a full memory
+reports 0 appends per noise token even though the model keeps trying to
+write.
+
+- **The collapse is gone.** All 8 runs learn the task (80–100% on the long
+  gap), including seeds 1 and 3, which collapsed with a random gate.
+- **No run is free of junk.** Every run appends on a quarter or more of
+  the noise tokens. Six of the 8 runs fill the cap on the 10k mixed stream
+  and lose accuracy there. Only A seed 1 and B seed 1 keep memory small,
+  by deleting junk almost as fast as they write it.
+- **Setting B is no better than setting A.**
+
+**Why the penalty does not remove junk.** Training episodes are short:
+mixed streams have at most 79 tokens, so junk written at 0.5 chunks per
+noise token adds roughly 20 chunks before the episode ends. At
+`LAMBDA = 0.005` that costs about 0.1 in fitness, less than the
+log-probability gained by answering a few more questions correctly.
+Only test sequences of 10k tokens let the junk reach the cap. ES ranks
+candidates by fitness, so a cost this small hardly changes the ranking.
