@@ -1,0 +1,42 @@
+config: {'steps': 2000, 'batch': 64, 'lr': 0.01, 'lambda_max': 0.0003, 'alpha_max': 0.0, 'lstart': 0.5, 'lfull': 0.75, 'gapmax': 30, 'append_bias': 0.0, 'seed': 3, 'every': 200, 'eval': 'quick', 'device': 'cpu', 'threads': 1, 'weights': ''}
+/home/user/palimpsest/py/bitmem.py:256: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print(f"step {it:5d}  loss={float(loss):.3f}  train acc={100.0 * correct / max(ngets, 1):5.1f}%  "
+step     1  loss=1.772  train acc= 30.0%  mem= 1.64  lambda=0.0000       0s
+  mixed stream len=    200  acc= 26.74%  mem avg= 1.90 max=12  append/noise=0.437  append/step=0.448  at-cap=0.000
+  long gap     len=   1000  acc= 25.00%  mem avg= 1.94 max=12  append/noise=0.337  append/step=0.337  at-cap=0.000
+step   200  loss=1.255  train acc= 45.2%  mem= 5.22  lambda=0.0000      42s
+  mixed stream len=    200  acc= 38.96%  mem avg= 6.17 max=35  append/noise=0.645  append/step=0.673  at-cap=0.000
+  long gap     len=   1000  acc= 32.00%  mem avg=48.83 max=63  append/noise=0.279  append/step=0.284  at-cap=0.000
+step   400  loss=1.183  train acc= 47.1%  mem= 2.22  lambda=0.0000      87s
+  mixed stream len=    200  acc= 43.96%  mem avg= 2.25 max=13  append/noise=0.729  append/step=0.732  at-cap=0.000
+  long gap     len=   1000  acc= 51.00%  mem avg= 3.00 max= 9  append/noise=0.666  append/step=0.667  at-cap=0.000
+step   600  loss=0.742  train acc= 65.0%  mem= 4.24  lambda=0.0000     128s
+  mixed stream len=    200  acc= 62.99%  mem avg= 6.87 max=29  append/noise=0.878  append/step=0.849  at-cap=0.000
+  long gap     len=   1000  acc= 60.50%  mem avg=10.74 max=63  append/noise=0.675  append/step=0.676  at-cap=0.000
+step   800  loss=0.535  train acc= 79.0%  mem= 3.90  lambda=0.0000     202s
+  mixed stream len=    200  acc= 74.24%  mem avg= 7.25 max=21  append/noise=0.897  append/step=0.873  at-cap=0.000
+  long gap     len=   1000  acc= 74.00%  mem avg=16.70 max=63  append/noise=0.758  append/step=0.758  at-cap=0.000
+step  1000  loss=0.290  train acc= 85.1%  mem= 7.34  lambda=0.0000     288s
+  mixed stream len=    200  acc= 88.96%  mem avg=12.24 max=40  append/noise=0.947  append/step=0.904  at-cap=0.000
+  long gap     len=   1000  acc= 85.50%  mem avg=21.76 max=63  append/noise=0.820  append/step=0.819  at-cap=0.000
+step  1200  loss=0.381  train acc= 86.6%  mem= 6.02  lambda=0.0001     373s
+  mixed stream len=    200  acc= 86.39%  mem avg= 8.82 max=32  append/noise=0.938  append/step=0.908  at-cap=0.000
+  long gap     len=   1000  acc= 87.50%  mem avg= 9.49 max=63  append/noise=0.976  append/step=0.975  at-cap=0.000
+step  1400  loss=0.155  train acc= 93.4%  mem= 9.63  lambda=0.0002     459s
+  mixed stream len=    200  acc= 94.86%  mem avg=16.46 max=61  append/noise=0.958  append/step=0.944  at-cap=0.000
+  long gap     len=   1000  acc= 97.50%  mem avg=39.53 max=63  append/noise=0.712  append/step=0.713  at-cap=0.000
+step  1600  loss=0.054  train acc= 97.8%  mem= 4.59  lambda=0.0003     542s
+  mixed stream len=    200  acc= 97.08%  mem avg= 6.97 max=31  append/noise=0.920  append/step=0.898  at-cap=0.000
+  long gap     len=   1000  acc= 98.00%  mem avg= 9.50 max=63  append/noise=0.967  append/step=0.965  at-cap=0.000
+step  1800  loss=0.011  train acc=100.0%  mem= 3.52  lambda=0.0003     625s
+  mixed stream len=    200  acc= 99.86%  mem avg= 4.79 max=13  append/noise=0.862  append/step=0.823  at-cap=0.000
+  long gap     len=   1000  acc=100.00%  mem avg= 5.02 max= 8  append/noise=0.979  append/step=0.977  at-cap=0.000
+step  2000  loss=0.024  train acc= 99.7%  mem= 3.89  lambda=0.0003     690s
+  mixed stream len=    200  acc= 98.33%  mem avg= 5.05 max=11  append/noise=0.952  append/step=0.896  at-cap=0.000
+  long gap     len=   1000  acc=100.00%  mem avg= 5.66 max=10  append/noise=1.000  append/step=0.998  at-cap=0.000
+
+=== final evaluation (unseen lengths, trained on <= 80) ===
+  mixed stream len=   2000  acc= 98.79%  mem avg= 5.74 max=13  append/noise=0.995  append/step=0.924  at-cap=0.000
+  long gap     len=   1000  acc=100.00%  mem avg= 5.39 max=13  append/noise=1.000  append/step=0.997  at-cap=0.000
+SUMMARY mixed_acc=98.8 mixed_mem=5.74 mixed_max=13 noise_app=0.995 gap_acc=100.0 gap_mem=5.39 gap_max=13 train_s=691 eval_s=3
