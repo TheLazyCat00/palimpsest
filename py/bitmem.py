@@ -207,8 +207,8 @@ class BitMem(torch.nn.Module):
 
 class BitMemRebuild(BitMem):
     """The rebuild stage from DESIGN.md. Each chunk attends over the live
-    chunks, then a small network on [chunk; token; context; read] decides
-    whether to keep it and which of its bits to flip. A kept chunk becomes
+    chunks, then a small network on [chunk; token; context; read] adds to the
+    prototype's keep score and decides which of the chunk's bits to flip. A kept chunk becomes
     old XOR mask; the flip biases start negative, so the initial model copies
     every chunk unchanged."""
 
@@ -239,7 +239,11 @@ class BitMemRebuild(BitMem):
         w = alive[:, None, :] * torch.exp(torch.clamp(score - m, max=0.0))
         ctx = torch.bmm(w, mem) / w.sum(-1, keepdim=True).clamp(min=1.0)  # [N,C,B]
         u = torch.tanh(torch.cat([mem, ee, ctx, r[:, None, :].expand(n, c, B)], -1) @ self.W2 + self.b2)
-        keep = hard_gate(u @ self.wkeep + self.bk)                       # [N,C]
+        # the prototype's keep score (chunk bits against a token query) plus a
+        # context term whose weights start near zero: the untrained model
+        # decides exactly like the prototype, and training adds context
+        proto = torch.einsum("ncb,nb->nc", mem, e @ self.Wk)
+        keep = hard_gate(self.bk + proto + u @ self.wkeep)               # [N,C]
         live = (alive.detach() > 0).float()
         flip = hard_gate(u @ self.Wflip + self.bflip) * live[..., None]  # [N,C,B]
         mem = mem * (1 - 2 * flip)            # XOR in the ±1 encoding: flipping negates a bit

@@ -300,3 +300,33 @@ because every chunk attends over all 64 slots. The output adds `flips/step`,
 the number of bits flipped in kept chunks per step.
 
 **Results.** (pending: `R0-rebuild-nopenalty`, seeds 1–4, no penalty)
+
+**Results, first versions** (seed 1–4, no penalty, `--batch 64 --lr 1e-2`).
+The rebuild model does not learn:
+
+- `R0`: the keep decision went through a hidden layer with random output
+  weights, which deleted about a fifth of the chunks at random on every
+  step. Memory stayed near empty and accuracy at chance after 800 updates.
+  Fix: start the keep weights near zero.
+- `R1`, with that fix: still 22–33% after 800 updates, against 58–66% for
+  the prototype. Stopped at 800 updates.
+- Diagnosis on seed 1 (`runs/py/diag-rebuild.sh`, 800 updates), final
+  accuracy on the 2k mixed stream:
+
+  | run | change | accuracy | memory in training |
+  | --- | --- | --- | --- |
+  | D1 | no flips (`--flip-bias -30`) | 39.6% | falls to about 1 chunk |
+  | D2 | `--lr 3e-3` | 27.9% | falls from 22 to 0.9 chunks |
+  | D3 | `--keep-bias 3 --flip-bias -4` | 24.7% | falls to about 1 chunk |
+  | D4 | D2 and D3 together | 27.0% | 10–18 chunks; 215 flips per step in evaluation |
+
+  Even with a keep bias of 3, training drives memory down to about one
+  chunk, so the keep network learns to delete. In the prototype, a keep
+  decision depends only on the chunk's bits and the token, so a gradient
+  that deletes one kind of chunk affects only similar chunks. In the
+  rebuild model every keep decision also sees the shared read vector and
+  the chunk context, so a gradient toward deleting reaches all chunks.
+
+- `R2`: the keep score is now the prototype's score plus the context term,
+  whose weights start near zero, so the untrained model decides exactly
+  like the prototype.
