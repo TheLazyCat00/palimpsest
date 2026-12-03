@@ -110,8 +110,9 @@ before any training step:
 When the random initial append gate is mostly closed, the model writes
 nothing, every small change to the write weights leaves the fitness
 unchanged, and ES finds no direction to improve. Memory collapses before
-the penalty switches on, so the collapse in `CLAUDE.md` came from the same
-initialisation trap, not from the penalty.
+the penalty switches on. The earlier collapse noted in `CLAUDE.md` used a
+different write path and a penalty from the start, so these runs cannot
+show its cause, but the same initialisation trap may have played a part.
 
 Run `B-early-hard-s2` shows a second kind of junk: it appends on every noise
 token but deletes almost as fast, so memory stays near 7 chunks. The append
