@@ -366,3 +366,20 @@ The rebuild model does not learn:
   between checkpoints (seed 2: 79%, 51%, 41%, 74%, 51%, 76% from update
   1,000 on). Without a penalty, junk fills memory in three of four seeds.
   `P0` runs the prototype with the same settings as the baseline.
+
+- `P0`: the prototype with the same settings (seeds 1–4, 2,000 updates, no
+  penalty), 6.5 minutes per run. 2k mixed accuracy, rebuild `R3` against
+  prototype `P0`:
+
+  | seed | R3 rebuild (context, no flips) | P0 prototype |
+  | --- | --- | --- |
+  | 1 | 79.6% | 73.0% |
+  | 2 | 68.2% | 41.7% |
+  | 3 | 85.2% | 76.2% |
+  | 4 | 99.3% | 58.3% |
+  | mean | 83.1% | 62.3% |
+
+  The rebuild model is more accurate on every seed. Both trainings are
+  unsteady, so a single final value per run is noisy: seed 1 of the
+  prototype reached 89.5% after 1,500 updates in `L2`, against 73.0% after
+  2,000 updates here.
