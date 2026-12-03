@@ -1,0 +1,3 @@
+bitmem
+*.weights
+runs/smoke.log

@@ -112,7 +112,10 @@ static void gen_episode(Episode *ep, uint64_t seed, int len, int mode) {
 }
 
 /* ---- the model ---- */
-typedef struct { double logp; int ngets, correct; double memsum; int memmax; int steps; } Stats;
+typedef struct {
+    double logp; int ngets, correct; double memsum; int memmax; int steps;
+    long appends, noise_steps, noise_appends, capped;  /* write statistics */
+} Stats;
 
 static inline float dotf(const float *a, const float *b, int n) {
     float s = 0; for (int i = 0; i < n; i++) s += a[i] * b[i]; return s;
@@ -173,7 +176,11 @@ static void run_episode(const float *P, const Episode *ep, Stats *st, int verbos
             for (int j = 0; j < B; j++)
                 if (dotf(P + O_WC + j * (D + B), in, D + B) + P[O_BC + j] > 0) c |= (chunk_t)1 << j;
             mem[n++] = c;
+            st->appends++;
+            if (x >= K * NV + K) st->noise_appends++;
         }
+        if (x >= K * NV + K) st->noise_steps++;
+        if (n == MAXC) st->capped++;
 
         st->memsum += n; if (n > st->memmax) st->memmax = n; st->steps++;
         if (verbose) {
@@ -190,12 +197,18 @@ static void run_episode(const float *P, const Episode *ep, Stats *st, int verbos
 
 /* ---- fitness ---- */
 static double LAMBDA = 0.0;  /* cost per chunk held, per step (ramped up during training) */
+static double ALPHA  = 0.0;  /* cost per append, per step (ramped together with LAMBDA)   */
+
+/* configuration from the environment, so variants run without recompiling */
+static double envd(const char *name, double def) {
+    const char *v = getenv(name); return v ? atof(v) : def;
+}
 
 static double fitness(const float *P, Episode *eps, int neps) {
     Stats st = {0};
     for (int i = 0; i < neps; i++) run_episode(P, &eps[i], &st, 0);
     double lp = st.ngets ? st.logp / st.ngets : 0;
-    return lp - LAMBDA * st.memsum / st.steps;
+    return lp - LAMBDA * st.memsum / st.steps - ALPHA * (double)st.appends / st.steps;
 }
 
 static void evaluate(const float *P, const char *name, int mode, int len, int neps, uint64_t seed) {
@@ -207,18 +220,27 @@ static void evaluate(const float *P, const char *name, int mode, int len, int ne
         gen_episode(&ep, seed + 7919ull * i, len, mode);
         run_episode(P, &ep, &st, 0);
     }
-    printf("  %-22s len=%7d  acc=%6.2f%%  (chance %4.1f%%)  mem avg=%5.2f max=%2d chunks (%3d bits)\n",
-           name, len, 100.0 * st.correct / st.ngets, 100.0 / NV,
-           st.memsum / st.steps, st.memmax, st.memmax * B);
+    printf("  %-12s len=%7d  acc=%6.2f%%  mem avg=%5.2f max=%2d  append/noise=%.3f  append/step=%.3f  at-cap=%.3f\n",
+           name, len, 100.0 * st.correct / st.ngets,
+           st.memsum / st.steps, st.memmax,
+           st.noise_steps ? (double)st.noise_appends / st.noise_steps : 0.0,
+           (double)st.appends / st.steps, (double)st.capped / st.steps);
     free(ep.tok); free(ep.tgt);
 }
 
 /* ---- ES training ---- */
 int main(int argc, char **argv) {
+    setvbuf(stdout, NULL, _IOLBF, 0);   /* logs survive a killed run */
     int gens   = argc > 1 ? atoi(argv[1]) : 3000;
     int pop    = 256;                 /* must be even (antithetic pairs) */
     int neps   = 24;
     float sigma = 0.08f, lr = 0.03f;
+    /* penalty schedule: 0 until LSTART*gens, linear ramp to the max at LFULL*gens */
+    double lam_max = envd("LAMBDA_MAX", 0.005), alpha_max = envd("ALPHA_MAX", 0.0);
+    double lstart = envd("LSTART", 0.5), lfull = envd("LFULL", 0.75);
+    int gapmax = (int)envd("GAPMAX", 30);     /* longest noise gap in mode-1 training episodes */
+    printf("config: LAMBDA_MAX=%g ALPHA_MAX=%g LSTART=%g LFULL=%g GAPMAX=%d\n",
+           lam_max, alpha_max, lstart, lfull, gapmax);
 
     float *P = malloc(sizeof(float) * NP);
     uint64_t s = 12345;
@@ -231,18 +253,21 @@ int main(int argc, char **argv) {
     int *rank = malloc(sizeof(int) * pop);
 
     Episode *eps = malloc(sizeof(Episode) * neps);
-    for (int i = 0; i < neps; i++) { eps[i].tok = malloc(sizeof(int) * 256); eps[i].tgt = malloc(sizeof(int) * 256); }
+    int epcap = (gapmax > 80 ? gapmax : 80) + 3 * K + 8;
+    for (int i = 0; i < neps; i++) { eps[i].tok = malloc(sizeof(int) * epcap); eps[i].tgt = malloc(sizeof(int) * epcap); }
 
     printf("bitmem: %d params, chunk=%d bits, max %d chunks\n", NP, B, MAXC);
     for (int gen = 1; gen <= gens; gen++) {
         /* fresh episodes each generation, shared by the whole population */
         for (int i = 0; i < neps; i++) {
             int mode = i % 2;
-            int len = mode == 0 ? 20 + splitmix(&s) % 60 : 2 + splitmix(&s) % 30;
+            int len = mode == 0 ? 20 + splitmix(&s) % 60 : 2 + splitmix(&s) % (gapmax - 1);
             gen_episode(&eps[i], splitmix(&s), len, mode);
         }
-        LAMBDA = gen < gens / 2 ? 0.0 : 0.005 * (gen - gens / 2) / (gens / 4.0);
-        if (LAMBDA > 0.005) LAMBDA = 0.005;
+        double ramp = ((double)gen / gens - lstart) / (lfull - lstart);
+        if (ramp < 0) ramp = 0;
+        if (ramp > 1) ramp = 1;
+        LAMBDA = lam_max * ramp; ALPHA = alpha_max * ramp;
         uint64_t nseed = splitmix(&s);
 
         #pragma omp parallel for schedule(dynamic)
@@ -285,7 +310,7 @@ int main(int argc, char **argv) {
         }
 
         if (gen % 250 == 0 || gen == 1) {
-            printf("gen %5d  fitness(center)=%.3f\n", gen, fitness(P, eps, neps));
+            printf("gen %5d  fitness(center)=%.3f  lambda=%.4f alpha=%.4f\n", gen, fitness(P, eps, neps), LAMBDA, ALPHA);
             evaluate(P, "mixed stream", 0, 200, 50, 999);
             evaluate(P, "long gap", 1, 1000, 50, 777);
             fflush(stdout);
@@ -306,6 +331,7 @@ int main(int argc, char **argv) {
     Stats st = {0};
     run_episode(P, &ep, &st, 1);
 
-    FILE *f = fopen("bitmem.weights", "wb"); fwrite(P, sizeof(float), NP, f); fclose(f);
+    const char *wpath = getenv("WEIGHTS") ? getenv("WEIGHTS") : "bitmem.weights";
+    FILE *f = fopen(wpath, "wb"); fwrite(P, sizeof(float), NP, f); fclose(f);
     return 0;
 }
