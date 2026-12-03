@@ -173,13 +173,14 @@ class BitMem(torch.nn.Module):
     def run(self, tok, tgt, valid):
         """Run a padded batch. Returns summed log p over GETs, GET count, correct
         count, summed memory size, summed appends (these two keep their
-        gradients) and a dict of statistics. Everything stays on the device
+        gradients) and a dict of statistics; stats["flip_sum"] is the summed
+        number of flipped bits, with its gradient. Everything stays on the device
         until the end, so a GPU never waits for the CPU within a batch."""
         n, T = tok.shape
         st = self.init_state(n, tok.device)
         z = lambda: torch.zeros((), device=tok.device)
-        logp_sum, mem_sum, app_sum = z(), z(), z()
-        ngets, correct, noise_steps, noise_app, capped, flips = z(), z(), z(), z(), z(), z()
+        logp_sum, mem_sum, app_sum, flip_sum = z(), z(), z(), z()
+        ngets, correct, noise_steps, noise_app, capped = z(), z(), z(), z(), z()
         memmax = z()
         for t in range(T):
             logits, st, appended, fl = self.step(st, tok[:, t], t)
@@ -193,15 +194,16 @@ class BitMem(torch.nn.Module):
             size = st["alive"].sum(1)
             mem_sum = mem_sum + (size * v).sum()
             app_sum = app_sum + (appended * v).sum()
+            flip_sum = flip_sum + (fl * v).sum()
             with torch.no_grad():
                 noise = is_noise(tok[:, t]).float() * v
                 noise_steps = noise_steps + noise.sum()
                 noise_app = noise_app + (appended.detach() * noise).sum()
                 capped = capped + ((size.detach() >= MAXC).float() * v).sum()
-                flips = flips + (fl * v).sum()
                 memmax = torch.maximum(memmax, (size.detach() * v).max())
         stats = dict(noise_steps=float(noise_steps), noise_app=float(noise_app),
-                     capped=float(capped), memmax=int(memmax), flips=float(flips))
+                     capped=float(capped), memmax=int(memmax), flips=float(flip_sum.detach()),
+                     flip_sum=flip_sum)
         return logp_sum, int(ngets), int(correct), mem_sum, app_sum, stats
 
 
@@ -251,7 +253,7 @@ class BitMemRebuild(BitMem):
         live = (alive.detach() > 0).float()
         flip = hard_gate(u @ self.Wflip + self.bflip) * live[..., None]  # [N,C,B]
         mem = mem * (1 - 2 * flip)            # XOR in the ±1 encoding: flipping negates a bit
-        flips = (flip.detach() * keep.detach()[..., None]).sum((1, 2))
+        flips = (flip * keep.detach()[..., None]).sum((1, 2))   # keeps the flip gradient
         return mem, alive * keep, flips
 
 
@@ -286,6 +288,8 @@ def main():
                     help="prototype: per-chunk keep/delete; rebuild: chunks attend to each other, keep/delete and flip bits")
     ap.add_argument("--flip-bias", type=float, default=-2.0, help="initial flip bias (rebuild model)")
     ap.add_argument("--keep-bias", type=float, default=1.0, help="initial keep bias")
+    ap.add_argument("--flip-cost", type=float, default=0.0,
+                    help="rebuild model: cost per flipped bit per step, constant from the first update")
     ap.add_argument("--no-keep-context", action="store_true", help="rebuild model: keep score without the context term")
     ap.add_argument("--new-lr-scale", type=float, default=1.0,
                     help="rebuild model: learning-rate factor for the parameters the prototype lacks")
@@ -318,9 +322,10 @@ def main():
         ramp = min(max((it / a.steps - a.lstart) / (a.lfull - a.lstart), 0.0), 1.0)
         lam, alpha = a.lambda_max * ramp, a.alpha_max * ramp
 
-        logp, ngets, correct, mem_sum, app_sum, _ = model.run(tok, tgt, valid)
+        logp, ngets, correct, mem_sum, app_sum, st = model.run(tok, tgt, valid)
         steps = valid.sum()
-        loss = -logp / max(ngets, 1) + lam * mem_sum / steps + alpha * app_sum / steps
+        loss = (-logp / max(ngets, 1) + lam * mem_sum / steps + alpha * app_sum / steps
+                + a.flip_cost * st["flip_sum"] / steps)
         opt.zero_grad(); loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
