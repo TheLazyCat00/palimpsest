@@ -161,32 +161,37 @@ class BitMem(torch.nn.Module):
         return logits, dict(mem=mem, alive=alive, wtime=wtime), appended
 
     def run(self, tok, tgt, valid):
-        """Run a padded batch. Returns summed log p over GETs, GET count and
-        memory statistics; the sums keep their gradients."""
+        """Run a padded batch. Returns summed log p over GETs, GET count, correct
+        count, summed memory size, summed appends (these two keep their
+        gradients) and a dict of statistics. Everything stays on the device
+        until the end, so a GPU never waits for the CPU within a batch."""
         n, T = tok.shape
         st = self.init_state(n, tok.device)
-        logp_sum = tok.new_zeros((), dtype=torch.float32)
-        mem_sum = logp_sum.clone(); app_sum = logp_sum.clone()
-        ngets = correct = 0
-        stats = dict(noise_steps=0.0, noise_app=0.0, capped=0.0, memmax=0)
+        z = lambda: torch.zeros((), device=tok.device)
+        logp_sum, mem_sum, app_sum = z(), z(), z()
+        ngets, correct, noise_steps, noise_app, capped = z(), z(), z(), z(), z()
+        memmax = z()
         for t in range(T):
             logits, st, appended = self.step(st, tok[:, t], t)
             v = valid[:, t]
-            q = (tgt[:, t] >= 0) & (v > 0)
-            if q.any():
-                lp = F.log_softmax(logits[q], 1)
-                logp_sum = logp_sum + lp.gather(1, tgt[q, t][:, None]).sum()
-                ngets += int(q.sum()); correct += int((logits[q].argmax(1) == tgt[q, t]).sum())
+            q = ((tgt[:, t] >= 0) & (v > 0)).float()           # 1 for scored GET tokens
+            y = tgt[:, t].clamp(min=0)
+            lp = F.log_softmax(logits, 1).gather(1, y[:, None])[:, 0]
+            logp_sum = logp_sum + (lp * q).sum()
+            ngets = ngets + q.sum()
+            correct = correct + ((logits.argmax(1) == y).float() * q).sum()
             size = st["alive"].sum(1)
             mem_sum = mem_sum + (size * v).sum()
             app_sum = app_sum + (appended * v).sum()
             with torch.no_grad():
                 noise = is_noise(tok[:, t]).float() * v
-                stats["noise_steps"] += float(noise.sum())
-                stats["noise_app"] += float((appended.detach() * noise).sum())
-                stats["capped"] += float(((size.detach() >= MAXC).float() * v).sum())
-                stats["memmax"] = max(stats["memmax"], int((size.detach() * v).max()))
-        return logp_sum, ngets, correct, mem_sum, app_sum, stats
+                noise_steps = noise_steps + noise.sum()
+                noise_app = noise_app + (appended.detach() * noise).sum()
+                capped = capped + ((size.detach() >= MAXC).float() * v).sum()
+                memmax = torch.maximum(memmax, (size.detach() * v).max())
+        stats = dict(noise_steps=float(noise_steps), noise_app=float(noise_app),
+                     capped=float(capped), memmax=int(memmax))
+        return logp_sum, int(ngets), int(correct), mem_sum, app_sum, stats
 
 
 # ---- evaluation ----
