@@ -82,3 +82,44 @@ Other observations from these runs:
   next step (trace: `85fe` appears on every `GET(3)`). Run B does not.
 - Run B's memory reaches 11 chunks on the 10k mixed stream, against 5 for
   run A, so B is slightly less tight in that test.
+
+**Results, seeds 1–3** (`runs/batch2.sh`). Final evaluation, accuracy on the
+1M-token long gap (20 queries per run, so ±10 percentage points) and on the
+10k mixed stream, then appends per noise token:
+
+| seed | A-baseline | B-early-hard |
+| --- | --- | --- |
+| 12345 | 100% / 96.7%, 0 appends: clean | 100% / 100%, 0 appends: clean |
+| 1 | 50% / 42%, memory ≈ 1 chunk: collapsed | 45% / 26%, memory ≈ 0: collapsed |
+| 2 | 80% / 63%, 0.25 appends, memory at cap: junk | 75% / 83%, 1.0 appends, memory ≈ 7: junk |
+| 3 | 30% / 35%, memory ≈ 0.5: collapsed | 35% / 26%, memory ≈ 0: collapsed |
+
+The step-1 settings do not fix junk writes. Within each seed both settings
+end in the same state, because both start from the same initial weights.
+
+The initial weights decide the outcome. Memory size at generation 1,
+before any training step:
+
+| seed | memory at gen 1 | outcome |
+| --- | --- | --- |
+| 12345 | 42 | learned |
+| 2 | 38 | learned |
+| 1 | 1 | collapsed |
+| 3 | 0 | collapsed |
+
+When the random initial append gate is mostly closed, the model writes
+nothing, every small change to the write weights leaves the fitness
+unchanged, and ES finds no direction to improve. Memory collapses before
+the penalty switches on, so the collapse in `CLAUDE.md` came from the same
+initialisation trap, not from the penalty.
+
+Run `B-early-hard-s2` shows a second kind of junk: it appends on every noise
+token but deletes almost as fast, so memory stays near 7 chunks. The append
+cost of 0.02 did not stop this turnover.
+
+**Conclusion.** Step 1 is not solved. Two problems come first:
+1. Collapse at initialisation (2 of 4 seeds). Candidate fix: start the
+   append gate open, as the keep bias already starts at +1, so every run
+   begins by writing.
+2. Junk in runs that learn (1 of 2 learning seeds for each setting).
+   Only worth measuring once every seed learns.
