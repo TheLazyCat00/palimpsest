@@ -353,6 +353,8 @@ def main():
     ap.add_argument("--keep-bias", type=float, default=1.0, help="initial keep bias")
     ap.add_argument("--copy-gain", type=float, default=3.0, help="transform model: initial weight of the old bit")
     ap.add_argument("--separate-bits", action="store_true", help="transform model: own hidden layer for the new bits")
+    ap.add_argument("--freeze-bits", action="store_true",
+                    help="transform model: never train the bit correction (sanity check: then it copies like the rebuild model)")
     ap.add_argument("--identity-copy", action="store_true",
                     help="transform model: the backward pass treats the copy of old bits as the identity")
     ap.add_argument("--flip-cost", type=float, default=0.0,
@@ -382,8 +384,11 @@ def main():
         model = BitMem(a.append_bias, a.keep_bias)
     model = model.to(dev)
     print(f"parameters: {sum(p.numel() for p in model.parameters())}", flush=True)
-    new = [p for n, p in model.named_parameters() if n in getattr(model, "NEW", ())]
-    old = [p for n, p in model.named_parameters() if n not in getattr(model, "NEW", ())]
+    if a.freeze_bits:
+        for n in ("copy_gain", "W2b", "b2b", "Wbits", "bbits"):
+            getattr(model, n).requires_grad_(False)
+    new = [p for n, p in model.named_parameters() if n in getattr(model, "NEW", ()) and p.requires_grad]
+    old = [p for n, p in model.named_parameters() if n not in getattr(model, "NEW", ()) and p.requires_grad]
     groups = [dict(params=old, lr=a.lr)] + ([dict(params=new, lr=a.lr * a.new_lr_scale)] if new else [])
     opt = torch.optim.Adam(groups, lr=a.lr)
     print(f"config: {vars(a)}", flush=True)
