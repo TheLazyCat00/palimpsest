@@ -1,0 +1,15 @@
+# Phase 1: one change at a time around Q-T10 (transform, isolated bit
+# network, fixed copy gradient, copy_gain frozen at 3, lr 1e-2, no memory cost).
+# Each line: run name, then the py/train.py options.
+X01-gain1        --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 2 --lfull 3 --freeze-copy-gain --copy-gain 1
+X02-gain2        --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 2 --lfull 3 --freeze-copy-gain --copy-gain 2
+X03-gain5        --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 2 --lfull 3 --freeze-copy-gain --copy-gain 5
+X04-gaintrained  --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 2 --lfull 3
+X05-lr3e-3       --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 3e-3 --lstart 2 --lfull 3 --freeze-copy-gain
+X06-lr3e-2       --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 3e-2 --lstart 2 --lfull 3 --freeze-copy-gain
+X07-newlr0.3     --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 2 --lfull 3 --freeze-copy-gain --new-lr-scale 0.3
+X08-keepbias2    --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 2 --lfull 3 --freeze-copy-gain --keep-bias 2
+X09-appendbias1  --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 2 --lfull 3 --freeze-copy-gain --append-bias 1
+X10-acost0.02    --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 0.5 --lfull 0.75 --freeze-copy-gain --alpha-max 0.02 --lambda-max 0
+X11-acost0.05slow --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 0.3 --lfull 0.9 --freeze-copy-gain --alpha-max 0.05 --lambda-max 0
+X12-chunkcost    --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 0.5 --lfull 0.75 --freeze-copy-gain --lambda-max 0.005
