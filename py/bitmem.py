@@ -274,9 +274,10 @@ class BitMemTransform(BitMemRebuild):
     NEW = BitMemRebuild.NEW + ("copy_gain", "W2b", "b2b", "Wbits", "bbits")
 
     def __init__(self, append_bias=0.0, keep_bias=1.0, copy_gain=3.0, separate_bits=False,
-                 identity_copy=False):
+                 identity_copy=False, isolate_bits=False):
         super().__init__(append_bias, -30.0, keep_bias, True)
         self.identity_copy = identity_copy
+        self.isolate_bits = isolate_bits
         r = lambda *shape: torch.nn.Parameter(0.3 * torch.randn(*shape))
         H2 = 32
         self.separate_bits = separate_bits
@@ -301,7 +302,10 @@ class BitMemTransform(BitMemRebuild):
         proto = torch.einsum("ncb,nb->nc", mem, e @ self.Wk)
         exists = hard_gate(self.bk + proto + u @ self.wkeep)
         # new bits, computed for every live chunk
-        ub = torch.tanh(x @ self.W2b + self.b2b) if self.separate_bits else u
+        # with isolate_bits the bit network sees detached inputs, so its
+        # gradient trains only its own weights and reaches no shared part
+        xb = x.detach() if self.isolate_bits else x
+        ub = torch.tanh(xb @ self.W2b + self.b2b) if self.separate_bits else u
         corr = ub @ self.Wbits + self.bbits
         if self.identity_copy:
             # forward: the same rounded bits; backward: the copy passes the
@@ -355,6 +359,8 @@ def main():
     ap.add_argument("--separate-bits", action="store_true", help="transform model: own hidden layer for the new bits")
     ap.add_argument("--freeze-bits", action="store_true",
                     help="transform model: never train the bit correction (sanity check: then it copies like the rebuild model)")
+    ap.add_argument("--isolate-bits", action="store_true",
+                    help="transform model: the bit network's inputs are detached (use with --separate-bits)")
     ap.add_argument("--identity-copy", action="store_true",
                     help="transform model: the backward pass treats the copy of old bits as the identity")
     ap.add_argument("--flip-cost", type=float, default=0.0,
@@ -377,7 +383,8 @@ def main():
     rng = np.random.default_rng(a.seed)
     dev = torch.device(a.device)
     if a.model == "transform":
-        model = BitMemTransform(a.append_bias, a.keep_bias, a.copy_gain, a.separate_bits, a.identity_copy)
+        model = BitMemTransform(a.append_bias, a.keep_bias, a.copy_gain, a.separate_bits, a.identity_copy,
+                                a.isolate_bits)
     elif a.model == "rebuild":
         model = BitMemRebuild(a.append_bias, a.flip_bias, a.keep_bias, not a.no_keep_context)
     else:
