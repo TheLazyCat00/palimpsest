@@ -1,0 +1,28 @@
+parameters: 8422
+config: {'steps': 600, 'batch': 64, 'lr': 0.003, 'lambda_max': 0.005, 'alpha_max': 0.0, 'lstart': 2.0, 'lfull': 3.0, 'gapmax': 30, 'mixmax': 50, 'maxc': 16, 'append_bias': 0.0, 'model': 'transform', 'flip_bias': -2.0, 'keep_bias': 1.0, 'copy_gain': 3.0, 'separate_bits': True, 'freeze_bits': False, 'freeze_copy_gain': True, 'fixed_copy_grad': True, 'isolate_bits': True, 'identity_copy': False, 'flip_cost': 0.0, 'no_keep_context': False, 'new_lr_scale': 1.0, 'seed': 3, 'every': 100, 'eval': 'quick', 'device': 'cpu', 'threads': 1, 'weights': ''}
+step     1  loss=1.768  train acc= 28.0%  mem= 1.77  lambda=0.0000       0s
+  mixed stream len=    200  acc= 28.19%  mem avg= 1.74 max= 9  append/noise=0.414  append/step=0.432  at-cap=0.000  flips/step=0.00
+  long gap     len=   1000  acc= 26.50%  mem avg= 2.20 max=11  append/noise=0.411  append/step=0.411  at-cap=0.000  flips/step=0.00
+step   100  loss=1.394  train acc= 27.1%  mem= 7.63  lambda=0.0000      24s
+  mixed stream len=    200  acc= 28.89%  mem avg=12.91 max=16  append/noise=0.434  append/step=0.416  at-cap=0.578  flips/step=0.00
+  long gap     len=   1000  acc= 30.00%  mem avg=13.73 max=16  append/noise=0.031  append/step=0.035  at-cap=0.833  flips/step=0.00
+step   200  loss=1.380  train acc= 28.3%  mem= 5.47  lambda=0.0000      47s
+  mixed stream len=    200  acc= 25.49%  mem avg=10.62 max=16  append/noise=0.387  append/step=0.375  at-cap=0.460  flips/step=0.02
+  long gap     len=   1000  acc= 29.50%  mem avg=11.55 max=16  append/noise=0.045  append/step=0.049  at-cap=0.639  flips/step=0.00
+step   300  loss=1.382  train acc= 34.1%  mem= 6.64  lambda=0.0000      71s
+  mixed stream len=    200  acc= 33.47%  mem avg= 8.80 max=16  append/noise=0.529  append/step=0.509  at-cap=0.276  flips/step=0.19
+  long gap     len=   1000  acc= 32.00%  mem avg=11.98 max=16  append/noise=0.063  append/step=0.067  at-cap=0.690  flips/step=0.01
+step   400  loss=1.351  train acc= 32.8%  mem= 5.46  lambda=0.0000      93s
+  mixed stream len=    200  acc= 30.97%  mem avg= 6.35 max=16  append/noise=0.571  append/step=0.568  at-cap=0.090  flips/step=0.22
+  long gap     len=   1000  acc= 30.50%  mem avg=11.07 max=16  append/noise=0.192  append/step=0.196  at-cap=0.512  flips/step=0.03
+step   500  loss=1.318  train acc= 38.3%  mem= 7.64  lambda=0.0000     115s
+  mixed stream len=    200  acc= 37.01%  mem avg=10.23 max=16  append/noise=0.569  append/step=0.572  at-cap=0.354  flips/step=0.46
+  long gap     len=   1000  acc= 36.00%  mem avg=13.56 max=16  append/noise=0.022  append/step=0.027  at-cap=0.815  flips/step=0.02
+step   600  loss=1.305  train acc= 36.6%  mem= 5.71  lambda=0.0000     140s
+  mixed stream len=    200  acc= 36.32%  mem avg= 7.82 max=16  append/noise=0.683  append/step=0.673  at-cap=0.170  flips/step=0.36
+  long gap     len=   1000  acc= 38.00%  mem avg=13.47 max=16  append/noise=0.067  append/step=0.073  at-cap=0.794  flips/step=0.02
+
+=== final evaluation (unseen lengths, trained on <= 50) ===
+  mixed stream len=   2000  acc= 33.93%  mem avg= 8.96 max=16  append/noise=0.656  append/step=0.646  at-cap=0.242  flips/step=0.35
+  long gap     len=   1000  acc= 34.00%  mem avg=13.37 max=16  append/noise=0.077  append/step=0.083  at-cap=0.781  flips/step=0.02
+SUMMARY mixed_acc=33.9 mixed_mem=8.96 mixed_max=16 noise_app=0.656 gap_acc=34.0 gap_mem=13.37 gap_max=16 flips=0.35 train_s=142 eval_s=4
