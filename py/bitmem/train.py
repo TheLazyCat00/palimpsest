@@ -6,6 +6,7 @@ the backward pass uses the straight-through estimator. The loss is
 per append) that ramps up between --lstart and --lfull.
 """
 import argparse
+import math
 import time
 
 import numpy as np
@@ -39,6 +40,9 @@ def parse_args():
     ap.add_argument("--steps", type=int, default=2000, help="training updates")
     ap.add_argument("--batch", type=int, default=256, help="episodes per update")
     ap.add_argument("--lr", type=float, default=3e-3)
+    ap.add_argument("--lr-decay", choices=["none", "cosine"], default="none",
+                    help="cosine: the learning rate falls along a cosine from --lr to --lr-min-frac times --lr")
+    ap.add_argument("--lr-min-frac", type=float, default=0.05, help="final learning rate as a fraction of --lr")
     ap.add_argument("--lambda-max", type=float, default=0.005, help="cost per chunk held, per step")
     ap.add_argument("--alpha-max", type=float, default=0.0, help="cost per append, per step")
     ap.add_argument("--lstart", type=float, default=0.5, help="fraction of training where the costs start ramping")
@@ -114,8 +118,13 @@ def main():
     opt = make_optimizer(model, a)
     print(f"config: {vars(a)}", flush=True)
 
+    base_lrs = [g["lr"] for g in opt.param_groups]
     t0 = time.time()
     for it in range(1, a.steps + 1):
+        if a.lr_decay == "cosine":
+            f = a.lr_min_frac + (1 - a.lr_min_frac) * 0.5 * (1 + math.cos(math.pi * (it - 1) / max(a.steps - 1, 1)))
+            for g, lr in zip(opt.param_groups, base_lrs):
+                g["lr"] = lr * f
         # even episodes: mixed stream; odd: set all keys, noise gap, query all
         eps = [gen_episode(rng, 20 + rng.integers(a.mixmax - 20), 0) if i % 2 == 0
                else gen_episode(rng, 2 + rng.integers(a.gapmax - 1), 1) for i in range(a.batch)]

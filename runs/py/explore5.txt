@@ -1,0 +1,8 @@
+# Step 2: stable training. Full-length runs on "inc-easy" with the open
+# append gate and a cosine learning-rate decay from 1e-2 to 5e-4, without a
+# memory cost and with the slowly ramped append cost (X11).
+# Each line: run name, then the py/train.py options.
+S01-rebuild-cos        --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --model rebuild --flip-bias -30 --lstart 2 --lfull 3
+S02-transform-cos      --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --model transform --separate-bits --isolate-bits --fixed-copy-grad --freeze-copy-gain --lstart 2 --lfull 3
+S03-rebuild-cos-acost  --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --model rebuild --flip-bias -30 --alpha-max 0.05 --lambda-max 0 --lstart 0.3 --lfull 0.9
+S04-transform-cos-acost --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --model transform --separate-bits --isolate-bits --fixed-copy-grad --freeze-copy-gain --alpha-max 0.05 --lambda-max 0 --lstart 0.3 --lfull 0.9
