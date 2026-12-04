@@ -88,13 +88,15 @@ def make_batch(episodes, device):
 def hard_gate(logit):
     """Forward: 1 if logit > 0 else 0. Backward: gradient of sigmoid(logit)."""
     p = torch.sigmoid(logit)
-    return (logit > 0).float() + p - p.detach()
+    # (p - p.detach()) is exactly 0, so the forward value is exactly 0 or 1
+    return (logit > 0).float() + (p - p.detach())
 
 
 def hard_sign(logit):
     """Forward: +1 if logit > 0 else -1. Backward: gradient of tanh(logit)."""
     s = torch.tanh(logit)
-    return torch.where(logit > 0, 1.0, -1.0) + s - s.detach()
+    # (s - s.detach()) is exactly 0, so the forward value is exactly +1 or -1
+    return torch.where(logit > 0, 1.0, -1.0) + (s - s.detach())
 
 
 # ---- model ----
@@ -258,6 +260,53 @@ class BitMemRebuild(BitMem):
         return mem, alive * keep, flips
 
 
+class BitMemTransform(BitMemRebuild):
+    """Transforms the state instead of editing it. For every slot, the model
+    computes a full new chunk: 16 new bits and an `exists` decision (the keep
+    gate). New bit j of a chunk is sign(copy_gain * old bit j + correction_j),
+    where the correction comes from a network on [chunk; token; context;
+    read]. With the initial copy_gain of 3, the untrained model reproduces
+    every bit; a bit changes only when the correction outweighs the copy
+    term. Rounding to ±1 at every step removes small errors before they can
+    accumulate. With separate_bits, the new bits come from their own hidden
+    layer, so their gradient does not reach the exists decision."""
+
+    NEW = BitMemRebuild.NEW + ("copy_gain", "W2b", "b2b", "Wbits", "bbits")
+
+    def __init__(self, append_bias=0.0, keep_bias=1.0, copy_gain=3.0, separate_bits=False):
+        super().__init__(append_bias, -30.0, keep_bias, True)
+        r = lambda *shape: torch.nn.Parameter(0.3 * torch.randn(*shape))
+        H2 = 32
+        self.separate_bits = separate_bits
+        self.copy_gain = torch.nn.Parameter(torch.full((B,), float(copy_gain)))
+        self.W2b = r(B + D + B + B, H2); self.b2b = r(H2)    # used with separate_bits
+        self.Wbits = torch.nn.Parameter(0.01 * torch.randn(H2, B))
+        self.bbits = torch.nn.Parameter(torch.zeros(B))
+
+    def rebuild(self, mem, alive, e, r):
+        n, c, _ = mem.shape
+        ee = e[:, None, :].expand(n, c, D)
+        q = torch.cat([mem, ee], -1) @ self.Wcq
+        score = torch.bmm(q, mem.transpose(1, 2)) * 0.25
+        live = (alive.detach() > 0)[:, None, :]
+        m = torch.where(live, score, torch.full_like(score, -1e9)).max(-1, keepdim=True).values
+        m = torch.where(live.any(-1, keepdim=True), m, torch.zeros_like(m)).detach()
+        w = alive[:, None, :] * torch.exp(torch.clamp(score - m, max=0.0))
+        ctx = torch.bmm(w, mem) / w.sum(-1, keepdim=True).clamp(min=1.0)
+        x = torch.cat([mem, ee, ctx, r[:, None, :].expand(n, c, B)], -1)
+        u = torch.tanh(x @ self.W2 + self.b2)
+        # exists: the prototype's keep score plus the context term
+        proto = torch.einsum("ncb,nb->nc", mem, e @ self.Wk)
+        exists = hard_gate(self.bk + proto + u @ self.wkeep)
+        # new bits, computed for every live chunk
+        ub = torch.tanh(x @ self.W2b + self.b2b) if self.separate_bits else u
+        new = hard_sign(self.copy_gain * mem + ub @ self.Wbits + self.bbits)
+        lv = (alive.detach() > 0).float()[..., None]
+        changed = ((new.detach() != mem.detach()).float() * lv * exists.detach()[..., None]).sum((1, 2))
+        mem = lv * new + (1 - lv) * mem       # deleted slots keep their old bits
+        return mem, alive * exists, changed
+
+
 # ---- evaluation ----
 @torch.no_grad()
 def evaluate(model, name, mode, length, neps, seed, device):
@@ -287,10 +336,12 @@ def main():
     ap.add_argument("--mixmax", type=int, default=80, help="mixed training episodes have 20 to mixmax-1 tokens")
     ap.add_argument("--maxc", type=int, default=64, help="memory slots (the largest possible memory)")
     ap.add_argument("--append-bias", type=float, default=0.0, help="initial append gate bias")
-    ap.add_argument("--model", choices=["prototype", "rebuild"], default="prototype",
+    ap.add_argument("--model", choices=["prototype", "rebuild", "transform"], default="prototype",
                     help="prototype: per-chunk keep/delete; rebuild: chunks attend to each other, keep/delete and flip bits")
     ap.add_argument("--flip-bias", type=float, default=-2.0, help="initial flip bias (rebuild model)")
     ap.add_argument("--keep-bias", type=float, default=1.0, help="initial keep bias")
+    ap.add_argument("--copy-gain", type=float, default=3.0, help="transform model: initial weight of the old bit")
+    ap.add_argument("--separate-bits", action="store_true", help="transform model: own hidden layer for the new bits")
     ap.add_argument("--flip-cost", type=float, default=0.0,
                     help="rebuild model: cost per flipped bit per step, constant from the first update")
     ap.add_argument("--no-keep-context", action="store_true", help="rebuild model: keep score without the context term")
@@ -310,8 +361,13 @@ def main():
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
     dev = torch.device(a.device)
-    model = (BitMemRebuild(a.append_bias, a.flip_bias, a.keep_bias, not a.no_keep_context)
-             if a.model == "rebuild" else BitMem(a.append_bias, a.keep_bias)).to(dev)
+    if a.model == "transform":
+        model = BitMemTransform(a.append_bias, a.keep_bias, a.copy_gain, a.separate_bits)
+    elif a.model == "rebuild":
+        model = BitMemRebuild(a.append_bias, a.flip_bias, a.keep_bias, not a.no_keep_context)
+    else:
+        model = BitMem(a.append_bias, a.keep_bias)
+    model = model.to(dev)
     print(f"parameters: {sum(p.numel() for p in model.parameters())}", flush=True)
     new = [p for n, p in model.named_parameters() if n in getattr(model, "NEW", ())]
     old = [p for n, p in model.named_parameters() if n not in getattr(model, "NEW", ())]
