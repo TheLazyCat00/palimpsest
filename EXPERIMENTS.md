@@ -664,3 +664,33 @@ progress evaluations (length 200) every 250 updates:
 - The choice between the models therefore waits until training is
   stable. The higher peaks are the transform model's first sign of an
   advantage, on a task where values change.
+
+## Step 10: a learning-rate decay
+
+**Design.** `--lr-decay cosine` lowers the learning rate along a cosine
+from `--lr` to `--lr-min-frac` (default 0.05) times `--lr` over training.
+Full-length runs (2,000 updates) on "inc-easy" with `--append-bias 1` and
+the decay from 1e-2 to 5e-4 (`runs/py/explore5.txt`). The append cost is
+0.05, ramped between 30% and 90% of training (as X11).
+
+| run | model | memory cost | final 2k mixed accuracy, seeds 1–4 | mean |
+| --- | --- | --- | --- | --- |
+| M-Z02 | rebuild, no decay | none | 39.8, 55.4, 37.3, 62.6% | 48.8% |
+| M-Z03 | transform, no decay | none | 42.8, 33.6, 55.2, 52.1% | 45.9% |
+| S01 | rebuild | none | 55.6, 83.9, 50.5, 49.2% | 59.8% |
+| S02 | transform | none | 58.4, 47.6, 69.5, 53.1% | 57.2% |
+| S03 | rebuild | append cost | 44.4, 57.2, 56.5, 50.5% | 52.2% |
+| S04 | transform | append cost | 49.9, 46.7, 57.7, 49.6% | 51.0% |
+
+- The decay raises both models by about 11 points. S01 seed 2 reaches
+  83.9%, with a steady curve to the end; the INC rule is learnable.
+- Training is still unstable. S01 seed 1 peaks at 81% (progress
+  evaluation) and training accuracy 89% at update 1,000, then falls to 56%
+  and 65%: training accuracy falls with the test accuracy, so the decline
+  is not only a failure on longer streams.
+- Long streams fail too. S03 seed 1 ends with training accuracy 86% on
+  episodes of at most 50 tokens, but 44% on the 2,000-token test stream,
+  where it holds 15 chunks against 4 on the long-gap test.
+- The append cost keeps fewer chunks on some seeds and costs about 7
+  points.
+- The rebuild and transform models are still tied (59.8% against 57.2%).
