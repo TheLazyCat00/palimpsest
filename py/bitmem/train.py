@@ -53,6 +53,8 @@ def parse_args():
     ap.add_argument("--separate-bits", action="store_true", help="transform model: own hidden layer for the new bits")
     ap.add_argument("--freeze-bits", action="store_true",
                     help="transform model: never train the bit correction (sanity check: then it copies like the rebuild model)")
+    ap.add_argument("--freeze-copy-gain", action="store_true",
+                    help="transform model: keep copy_gain at its initial value; train only the correction")
     ap.add_argument("--isolate-bits", action="store_true",
                     help="transform model: the bit network's inputs are detached (use with --separate-bits)")
     ap.add_argument("--identity-copy", action="store_true",
@@ -86,6 +88,8 @@ def make_optimizer(model, a):
     if a.freeze_bits:
         for n in model.BITS:
             getattr(model, n).requires_grad_(False)
+    if a.freeze_copy_gain:
+        model.copy_gain.requires_grad_(False)
     new = [p for n, p in model.named_parameters() if n in model.NEW and p.requires_grad]
     old = [p for n, p in model.named_parameters() if n not in model.NEW and p.requires_grad]
     groups = [dict(params=old, lr=a.lr)] + ([dict(params=new, lr=a.lr * a.new_lr_scale)] if new else [])
