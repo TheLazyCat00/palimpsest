@@ -619,3 +619,27 @@ ignoring INC would give, so they have not even learned SET and GET. With
 fewer SETs and GETs per episode and a harder rule, the task needs more
 updates than the quick settings give. The comparison between the models
 is therefore open.
+
+## Step 9: rebuild against transform on the task "inc-easy"
+
+**Design.** The task "inc-easy" (`--task inc-easy`) is the task "inc" with
+15% SETs, 15% INCs, 30% GETs and 40% NOISE in the mixed stream, so a short
+run sees twice as many GETs. Ignoring INC and answering the last SET
+scores 53.9%; a model above that has learned something about INC. Quick
+settings, no memory cost (`runs/py/explore3.txt`).
+
+| run | model | 2k mixed accuracy, seeds 1–4 | mean |
+| --- | --- | --- | --- |
+| Z01 | rebuild | 37.2, 33.8, 33.9, 36.9% | 35.5% |
+| Z02 | rebuild, `--append-bias 1` | 69.2, 45.6, 38.1, 46.5% | 49.9% |
+| Z03 | transform (Q-T10 options), `--append-bias 1` | 32.6, 58.4, 49.7, 36.4% | 44.3% |
+| Z04 | transform, `--freeze-bits --append-bias 1` | 44.7, 41.8, 45.5, 45.4% | 44.4% |
+
+- The open append gate helps the rebuild model by 14 points (Z01 against
+  Z02).
+- Training the bits gains nothing over frozen bits (Z03 against Z04), even
+  on a task where a value must change: the transform model changes about
+  1 bit per step, but the changes do not raise accuracy.
+- Two runs pass 53.9%: Z02 seed 1 (69.2%) and Z03 seed 2 (58.4%). Most runs
+  are still learning plain SET and GET after 600 updates, so full-length
+  runs of Z02 and Z03 follow.
