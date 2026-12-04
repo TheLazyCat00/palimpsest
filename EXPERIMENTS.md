@@ -562,3 +562,60 @@ The single file `py/bitmem.py` became the package `py/bitmem/`, run with
 The refactor changes no computation. Short runs of all three models (20
 updates, batch 16) print the same losses, accuracies and memory sizes, to
 the last digit, as the single file.
+
+## Step 8: a wide screen of the transform model
+
+**Design.** `runs/py/explore.sh <list>` runs `runs/py/sweep.sh` once per
+line of a list file, skips configurations whose logs exist, and commits the
+logs after each configuration. Its output goes to `runs/py/<list>.out`.
+Quick settings, 4 seeds per configuration.
+
+**Phase 1** (`runs/py/explore1.txt`): one change at a time around Q-T10
+(transform, `--separate-bits --isolate-bits --fixed-copy-grad
+--freeze-copy-gain`, copy_gain 3, lr 1e-2, no memory cost). 2k mixed
+accuracy:
+
+| run | change | seeds 1–4 | mean |
+| --- | --- | --- | --- |
+| Q-T10 | none | 56.8, 52.8, 50.3, 52.5% | 53.1% |
+| X09 | `--append-bias 1` | 68.8, 48.3, 60.1, 43.7% | 55.2% |
+| X07 | `--new-lr-scale 0.3` | 61.0, 42.7, 43.6, 32.7% | 45.0% |
+| X10 | append cost 0.02 | 44.1, 38.7, 43.9, 51.7% | 44.6% |
+| X02 | copy_gain 2 | 37.2, 51.0, 51.5, 38.3% | 44.5% |
+| X11 | append cost 0.05, ramp 0.3–0.9 | 46.1, 37.1, 56.4, 36.6% | 44.1% |
+| X08 | `--keep-bias 2` | 58.0, 32.1, 53.2, 29.6% | 43.2% |
+| X01 | copy_gain 1 | 52.6, 37.0, 42.5, 36.0% | 42.0% |
+| X03 | copy_gain 5 | 50.0, 42.6, 40.0, 33.8% | 41.6% |
+| X04 | copy_gain trained | 35.6, 42.3, 46.3, 33.1% | 39.3% |
+| X12 | chunk cost 0.005 | 41.4, 33.4, 35.2, 39.5% | 37.4% |
+| X05 | lr 3e-3 | 36.9, 34.6, 33.9, 36.3% | 35.4% |
+| X06 | lr 3e-2 | 40.5, 23.5, 36.7, 34.3% | 33.8% |
+
+- An append gate that starts open (X09) is the only change at or above
+  T10, as with evolution strategies (step 1b).
+- copy_gain 3 beats 1, 2 and 5, and a frozen copy_gain beats a trained one.
+- lr 1e-2 beats 3e-3 and 3e-2 clearly.
+- The slow append-cost ramp (X11) gives the cleanest memory: seeds 1 and 3
+  append on 0.7% of noise tokens and hold 1.7 and 4.5 chunks, at lower
+  accuracy. The chunk cost (X12) starves the memory (0.6–2.0 chunks).
+- Nearly every change scores 8–19 points below T10, and one seed varies by
+  about ±10 points, so T10's mean may be high by luck. Only large gaps
+  (X09, the learning rates) are reliable.
+
+**Phase 2** (`runs/py/explore2.txt`): the task "inc" (`--task inc`). INC(k)
+raises the value of key k by 1 modulo 4, so a stored value must change. In
+the mixed stream, 10% of the tokens are SETs, 10% INCs, 15% GETs. A model
+that ignores INC tokens and answers the last SET scores 54.3%.
+
+| run | model | seeds 1–4 | mean |
+| --- | --- | --- | --- |
+| Y01 | prototype | 32.1, 33.3, 29.6, 33.4% | 32.1% |
+| Y02 | rebuild, no flips | 30.4, 28.1, 29.3, 30.0% | 29.5% |
+| Y03 | transform, frozen bits | 31.6, 28.6, 34.9, 33.2% | 32.1% |
+| Y04 | transform as Q-T10 | 30.6, 27.7, 32.7, 33.4% | 31.1% |
+
+No model learns the task in 600 updates; all stay below the 54.3% that
+ignoring INC would give, so they have not even learned SET and GET. With
+fewer SETs and GETs per episode and a harder rule, the task needs more
+updates than the quick settings give. The comparison between the models
+is therefore open.
