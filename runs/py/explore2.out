@@ -3,3 +3,8 @@ seed 1: mixed_acc=32.1 mixed_mem=0.86 mixed_max=7 noise_app=0.300 gap_acc=30.5 g
 seed 2: mixed_acc=33.3 mixed_mem=6.28 mixed_max=16 noise_app=0.822 gap_acc=31.8 gap_mem=14.84 gap_max=16 flips=0.00 train_s=49 eval_s=1
 seed 3: mixed_acc=29.6 mixed_mem=3.02 mixed_max=16 noise_app=0.976 gap_acc=30.2 gap_mem=5.99 gap_max=16 flips=0.00 train_s=51 eval_s=2
 seed 4: mixed_acc=33.4 mixed_mem=10.23 mixed_max=16 noise_app=0.621 gap_acc=36.0 gap_mem=15.55 gap_max=16 flips=0.00 train_s=48 eval_s=1
+== Y02-inc-rebuild --task inc --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model rebuild --flip-bias -30
+seed 1: mixed_acc=30.4 mixed_mem=0.72 mixed_max=7 noise_app=0.106 gap_acc=24.2 gap_mem=0.17 gap_max=11 flips=0.00 train_s=124 eval_s=3
+seed 2: mixed_acc=28.1 mixed_mem=0.25 mixed_max=4 noise_app=0.047 gap_acc=26.5 gap_mem=0.12 gap_max=3 flips=0.00 train_s=124 eval_s=3
+seed 3: mixed_acc=29.3 mixed_mem=0.80 mixed_max=15 noise_app=0.305 gap_acc=28.5 gap_mem=0.23 gap_max=8 flips=0.00 train_s=124 eval_s=3
+seed 4: mixed_acc=30.0 mixed_mem=4.62 mixed_max=16 noise_app=0.367 gap_acc=34.0 gap_mem=12.66 gap_max=16 flips=0.00 train_s=123 eval_s=3
