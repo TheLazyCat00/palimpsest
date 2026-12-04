@@ -1,0 +1,5 @@
+== Y01-inc-prototype --task inc --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model prototype
+seed 1: mixed_acc=32.1 mixed_mem=0.86 mixed_max=7 noise_app=0.300 gap_acc=30.5 gap_mem=1.03 gap_max=16 flips=0.00 train_s=49 eval_s=1
+seed 2: mixed_acc=33.3 mixed_mem=6.28 mixed_max=16 noise_app=0.822 gap_acc=31.8 gap_mem=14.84 gap_max=16 flips=0.00 train_s=49 eval_s=1
+seed 3: mixed_acc=29.6 mixed_mem=3.02 mixed_max=16 noise_app=0.976 gap_acc=30.2 gap_mem=5.99 gap_max=16 flips=0.00 train_s=51 eval_s=2
+seed 4: mixed_acc=33.4 mixed_mem=10.23 mixed_max=16 noise_app=0.621 gap_acc=36.0 gap_mem=15.55 gap_max=16 flips=0.00 train_s=48 eval_s=1
