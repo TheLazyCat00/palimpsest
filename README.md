@@ -10,7 +10,7 @@ results.
 | path | content |
 | --- | --- |
 | `bitmem.c` | prototype trained with evolution strategies, key-value task |
-| `py/bitmem.py` | the same prototype trained with gradients (PyTorch) |
+| `py/train.py` | trains the PyTorch models with gradients; the code is in the package `py/bitmem/` |
 | `runs/` | run scripts and the log of every run |
 
 ## Running the C prototype
@@ -38,7 +38,7 @@ python -m venv .venv
 ```
 
 ```bash
-.venv/bin/python py/bitmem.py --device cuda
+.venv/bin/python py/train.py --device cuda
 ```
 
-`python py/bitmem.py --help` lists the training options.
+`python py/train.py --help` lists the training options.

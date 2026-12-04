@@ -1,4 +1,4 @@
-bitmem
+/bitmem
 *.weights
 runs/smoke.log
 .venv/

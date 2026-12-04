@@ -200,14 +200,16 @@ while training stays ES.
 
 ## Step 3: gradient training (PyTorch)
 
-**Design.** `py/bitmem.py` ports the `bitmem.c` model and task to PyTorch.
+**Design.** `py/bitmem.py` (now the package `py/bitmem/`, see
+[the refactor](#refactor-the-pytorch-code-into-a-package)) ports the
+`bitmem.c` model and task to PyTorch.
 The forward pass makes every decision hard; the backward pass uses the
 straight-through estimator: it differentiates each hard decision as if it
 were the probability behind it (sigmoid for gates, tanh for bits). The
 memory is 64 slots with an `alive` flag. A deleted chunk keeps its bits in
 its slot with weight 0, so the gradient still measures how keeping it would
 have changed later reads. Appends go to the free slot written longest ago.
-`python py/bitmem.py --help` lists the options; `runs/py/sweep.sh` trains
+`python py/train.py --help` lists the options; `runs/py/sweep.sh` trains
 seeds 1–4 in parallel. PyTorch 2.15 (CPU), one thread per run.
 
 The first version produced NaN after a few updates: with an empty memory,
@@ -426,3 +428,103 @@ every step, and this noise disturbs the keep decisions even when no flip
 fires. Flips trained with the straight-through estimator are therefore
 dropped from the rebuild model; a chunk changes by deletion and a new
 append.
+
+## Step 6: an append cost against junk writes
+
+**Design.** `--alpha-max` charges a cost per append, per step, instead of
+per chunk held. A chunk held for many steps costs once, so the cost
+discourages writing rather than remembering. The cost ramps up like the
+chunk cost (`--lstart 0.5 --lfull 0.75`). Rebuild model with context, no
+flips (`--flip-bias -30`), batch 64, learning rate 1e-2, 16 slots.
+
+| run | settings | 2k mixed accuracy, seeds 1–4 | mean | appends per noise token |
+| --- | --- | --- | --- | --- |
+| Q-A1 | quick, `--alpha-max 0.02` | 60.7, 59.1, 46.5, 50.2% | 54.1% | 0.32–0.67 |
+| Q-A2 | quick, `--alpha-max 0.05` | 30.9, 52.0, 48.7, 47.1% | 44.7% | 0.002–0.058 |
+| M-A2 | 2,000 updates, `--alpha-max 0.05` | 49.1, 56.7, 97.0, 69.0% | 68.0% | 0.000–0.254 |
+
+Logs: `runs/py/Q-A1-appendcost-0.02-s*`, `runs/py/Q-A2-appendcost-0.05-s*`,
+`runs/py/M-A2-appendcost-0.05-s*`.
+
+An append cost of 0.05 removes junk writes. In M-A2, seed 3 reaches 97.0%
+with no appends on noise tokens and 3.5 chunks on average, the clean memory
+that the ES prototype never found. Seeds 1 and 2 stop writing too early:
+they hold about 1 and 4 chunks and stay near 50%. The cost starts at update
+1,000, when these seeds have not yet learned to use the memory, so the cost
+removes writes before they pay off. A cost that starts later or ramps more
+slowly is the next thing to try.
+
+## Step 7: the transform model
+
+**Design.** The rebuild model edits the state: it keeps or deletes chunks
+and appends a new one. The transform model (`--model transform`) computes
+the new state instead. For every slot it outputs a full new chunk, 16 new
+bits and an `exists` decision (the keep gate of the rebuild model). New bit
+j is sign(copy_gain · old bit j + correction_j); the correction comes from a
+network on [chunk; token; context; read]. copy_gain starts at 3 and the
+correction's weights near 0, so the untrained model copies every chunk.
+Rounding to ±1 at every step removes small errors before they accumulate.
+
+Options for the bit network:
+
+- `--separate-bits`: the bits get their own hidden layer instead of sharing
+  the keep decision's hidden layer `u`.
+- `--isolate-bits`: the bit network's inputs are detached, so its gradient
+  trains only its own weights.
+- `--identity-copy`: the backward pass treats the copy of the old bits as the
+  identity, so the gradient passes through a chunk's bits unchanged over
+  many steps.
+- `--freeze-bits`: the bit network keeps its initial weights. The model
+  then copies every chunk and should match the rebuild model without flips.
+
+All runs use the quick settings with batch 64, learning rate 1e-2 and no
+memory cost (`--lstart 2 --lfull 3`). The bar is the rebuild model without
+flips under the same settings, 56.9% (Q-R3).
+
+| run | options | 2k mixed accuracy, seeds 1–4 | mean | changed bits per step |
+| --- | --- | --- | --- | --- |
+| Q-T1 | shared hidden layer | 30.0, 28.8, 28.7, 28.0% | 28.9% | 0.04–1.87 |
+| Q-T2 | `--separate-bits` | 39.3, 37.1, 30.6, 25.2% | 33.1% | 0.05–0.40 |
+| Q-T3 | `--separate-bits --identity-copy` | 25.5, 27.0, 29.8, 24.6% | 26.7% | 0.09–4.97 |
+| Q-T4 | `--identity-copy` | 24.7, 28.0, 26.4, 26.1% | 26.3% | 0.06–3.11 |
+| Q-T5 | `--freeze-bits` | 52.5, 49.7, 56.0, 43.8% | 50.5% | 0 |
+| Q-T6 | `--freeze-bits --identity-copy` | 40.7, 38.2, 35.2, 47.1% | 40.3% | 0 |
+| Q-T7 | `--separate-bits --isolate-bits` | 24.9, 25.0, 39.7, 34.4% | 31.0% | 0.01–1.15 |
+
+Logs: `runs/py/Q-T<n>-*-s*`.
+
+- With the bit network frozen (T5), the transform model learns about as
+  well as the rebuild model, so the code that copies the bits is correct.
+- Training the bit network ruins learning in every variant, even when the
+  bits barely change: T7 seed 2 changes 0.01 bits per step and stays at
+  chance. The forward pass then almost equals a copy, so the training
+  dynamics, not the changed bits, cause the failure.
+- Isolating the bit network's inputs (T7) does not help, so its gradient
+  does not damage the shared parameters through its inputs. The remaining
+  path runs through the memory itself: the gradient with respect to an old
+  bit is copy_gain times the straight-through slope at copy_gain · bit +
+  correction. Training moves copy_gain and the correction, which changes
+  that slope, and with it how strongly gradients pass back through the
+  memory over many steps. T6 supports this: changing only the backward
+  pass of the copy, with the forward pass identical to T5, costs 10 points.
+- The identity copy (T3, T4, T6) is worse than the straight-through copy.
+
+## Refactor: the PyTorch code into a package
+
+The single file `py/bitmem.py` became the package `py/bitmem/`, run with
+`python py/train.py` (same options):
+
+| module | content |
+| --- | --- |
+| `config.py` | sizes; `MAXC` is set from `--maxc` |
+| `task.py` | the key-value task and batching |
+| `ste.py` | hard gates and bits with straight-through gradients |
+| `attention.py` | attention weights over live slots, shared by all models |
+| `models/prototype.py` | `Prototype`: read, predict, keep/delete, append, and the step loop |
+| `models/rebuild.py` | `Rebuild`: chunk attention, keep with context, flips |
+| `models/transform.py` | `Transform`: new bits for every chunk |
+| `train.py` | options, training loop, evaluation |
+
+The refactor changes no computation. Short runs of all three models (20
+updates, batch 16) print the same losses, accuracies and memory sizes, to
+the last digit, as the single file.
