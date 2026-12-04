@@ -1,0 +1,31 @@
+parameters: 5798
+config: {'steps': 600, 'batch': 64, 'lr': 0.01, 'lambda_max': 0.0, 'alpha_max': 0.05, 'lstart': 0.5, 'lfull': 0.75, 'gapmax': 30, 'mixmax': 50, 'maxc': 16, 'append_bias': 0.0, 'model': 'rebuild', 'flip_bias': -30.0, 'keep_bias': 1.0, 'flip_cost': 0.0, 'no_keep_context': False, 'new_lr_scale': 1.0, 'seed': 1, 'every': 100, 'eval': 'quick', 'device': 'cpu', 'threads': 1, 'weights': ''}
+/home/user/palimpsest/py/bitmem.py:340: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  f"mem={float(mem_sum / steps):5.2f}  lambda={lam:.4f}  {time.time() - t0:6.0f}s", flush=True)
+step     1  loss=1.982  train acc= 18.9%  mem= 1.15  lambda=0.0000       0s
+  mixed stream len=    200  acc= 24.51%  mem avg= 2.63 max=15  append/noise=0.479  append/step=0.529  at-cap=0.000  flips/step=0.00
+  long gap     len=   1000  acc= 22.00%  mem avg= 2.89 max=15  append/noise=0.281  append/step=0.284  at-cap=0.000  flips/step=0.00
+step   100  loss=1.329  train acc= 39.0%  mem= 2.44  lambda=0.0000      22s
+  mixed stream len=    200  acc= 36.81%  mem avg= 4.58 max=15  append/noise=0.592  append/step=0.600  at-cap=0.000  flips/step=0.00
+  long gap     len=   1000  acc= 35.00%  mem avg= 5.17 max=15  append/noise=0.662  append/step=0.663  at-cap=0.000  flips/step=0.00
+step   200  loss=1.233  train acc= 42.9%  mem= 2.47  lambda=0.0000      45s
+  mixed stream len=    200  acc= 42.92%  mem avg= 3.55 max=15  append/noise=0.774  append/step=0.784  at-cap=0.000  flips/step=0.00
+  long gap     len=   1000  acc= 40.50%  mem avg= 4.23 max=15  append/noise=0.799  append/step=0.800  at-cap=0.000  flips/step=0.00
+step   300  loss=1.160  train acc= 50.0%  mem= 2.30  lambda=0.0000      68s
+  mixed stream len=    200  acc= 39.86%  mem avg= 3.57 max=15  append/noise=0.725  append/step=0.746  at-cap=0.000  flips/step=0.00
+  long gap     len=   1000  acc= 39.50%  mem avg= 5.82 max=15  append/noise=0.520  append/step=0.522  at-cap=0.000  flips/step=0.00
+step   400  loss=1.032  train acc= 55.0%  mem= 2.86  lambda=0.0000      92s
+  mixed stream len=    200  acc= 51.25%  mem avg= 4.30 max=15  append/noise=0.743  append/step=0.776  at-cap=0.000  flips/step=0.00
+  long gap     len=   1000  acc= 48.00%  mem avg= 4.59 max=15  append/noise=0.799  append/step=0.799  at-cap=0.000  flips/step=0.00
+step   500  loss=1.203  train acc= 42.0%  mem= 0.98  lambda=0.0000     115s
+  mixed stream len=    200  acc= 40.83%  mem avg= 1.21 max= 7  append/noise=0.209  append/step=0.320  at-cap=0.000  flips/step=0.00
+  long gap     len=   1000  acc= 27.00%  mem avg= 0.72 max= 5  append/noise=0.151  append/step=0.157  at-cap=0.000  flips/step=0.00
+step   600  loss=1.289  train acc= 34.8%  mem= 0.59  lambda=0.0000     137s
+  mixed stream len=    200  acc= 34.72%  mem avg= 0.52 max= 6  append/noise=0.059  append/step=0.140  at-cap=0.000  flips/step=0.00
+  long gap     len=   1000  acc= 29.50%  mem avg= 0.39 max= 5  append/noise=0.001  append/step=0.006  at-cap=0.000  flips/step=0.00
+
+=== final evaluation (unseen lengths, trained on <= 80) ===
+  mixed stream len=   2000  acc= 30.86%  mem avg= 0.61 max= 6  append/noise=0.058  append/step=0.140  at-cap=0.000  flips/step=0.00
+  long gap     len=   1000  acc= 29.75%  mem avg= 0.52 max= 6  append/noise=0.001  append/step=0.006  at-cap=0.000  flips/step=0.00
+SUMMARY mixed_acc=30.9 mixed_mem=0.61 mixed_max=6 noise_app=0.058 gap_acc=29.8 gap_mem=0.52 gap_max=6 flips=0.00 train_s=139 eval_s=3
