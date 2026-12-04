@@ -383,3 +383,46 @@ The rebuild model does not learn:
   unsteady, so a single final value per run is noisy: seed 1 of the
   prototype reached 89.5% after 1,500 updates in `L2`, against 73.0% after
   2,000 updates here.
+
+## Step 5: quick screening runs
+
+**Design.** `--maxc` sets the number of memory slots and `--mixmax` the
+longest mixed training episode. Quick settings: `--steps 600 --maxc 16
+--mixmax 50`. Time per update for the rebuild model on one CPU thread:
+0.95 s at 64 slots and mixed episodes up to 79 tokens, 0.30 s at 16 slots,
+0.23 s at 16 slots and episodes up to 49 tokens. With 600 instead of 2,000
+updates, a 4-seed sweep of the rebuild model takes 2.3 minutes instead of
+35.
+
+**Validation.** The quick settings repeat the comparison of `R3` and `P0`
+(`runs/py/Q-R3-rebuild-ctx-s*`, `runs/py/Q-P0-prototype-s*`). Final 2k
+mixed accuracy:
+
+| | rebuild with context, no flips | prototype |
+| --- | --- | --- |
+| full runs (`R3`, `P0`) | 83.1% mean; better on 4 of 4 seeds | 62.3% |
+| quick runs | 56.9% mean (52.2, 69.9, 45.4, 60.0); better on 3 of 4 seeds | 50.4% (48.2, 44.0, 38.6, 70.7) |
+
+After 600 updates both models are early in training, and the difference
+between seeds is as large as a moderate difference between models. Quick
+runs detect large effects; a close result needs a full run.
+
+**Flips with a cost** (rebuild with context and flips, quick settings,
+no memory penalty). 2k mixed accuracy for seeds 1–4 and flipped bits per
+step in evaluation:
+
+| run | option | accuracy | mean | flips per step |
+| --- | --- | --- | --- | --- |
+| Q-F0 | no flip cost | 29.1, 29.6, 32.3, 35.5% | 31.6% | 1.7–39.7 |
+| Q-F1 | `--flip-cost 0.01` | 34.1, 29.6, 36.8, 37.8% | 34.6% | 0.25–11.1 |
+| Q-F2 | `--flip-cost 0.05` | 30.9, 36.4, 66.9, 43.1% | 44.3% | 0.01–0.32 |
+
+The flip cost suppresses flips, but accuracy stays below the model without
+flips (56.9%). At a cost of 0.05 the model almost never flips, so its
+forward pass matches the model without flips, and it still learns worse.
+The flip outputs share the hidden layer `u` with the keep decision. Their
+straight-through gradient reaches that layer from 16 bits of every chunk on
+every step, and this noise disturbs the keep decisions even when no flip
+fires. Flips trained with the straight-through estimator are therefore
+dropped from the rebuild model; a chunk changes by deletion and a new
+append.
