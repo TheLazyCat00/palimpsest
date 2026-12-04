@@ -1,0 +1,7 @@
+# Phase 2: the task "inc", where INC(k) raises a stored value by 1, so a
+# value must change instead of being replaced by one the model has just read.
+# Quick settings, no memory cost. Each line: run name, then the py/train.py options.
+Y01-inc-prototype   --task inc --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model prototype
+Y02-inc-rebuild     --task inc --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model rebuild --flip-bias -30
+Y03-inc-frozenbits  --task inc --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model transform --freeze-bits
+Y04-inc-transform   --task inc --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model transform --separate-bits --isolate-bits --fixed-copy-grad --freeze-copy-gain

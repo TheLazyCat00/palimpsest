@@ -18,7 +18,8 @@ from .. import config
 from ..attention import attention_weights
 from ..config import B, D, H
 from ..ste import hard_gate, hard_sign
-from ..task import NV, V, is_noise
+from .. import task
+from ..task import NV, is_noise
 
 
 def param(*shape, scale=0.3):
@@ -32,7 +33,7 @@ class Prototype(torch.nn.Module):
 
     def __init__(self, append_bias=0.0, keep_bias=1.0):
         super().__init__()
-        self.E = param(V, D)            # token embeddings
+        self.E = param(task.vocab_size(), D)   # token embeddings
         self.Wq = param(D, B)           # read query
         self.W1 = param(D + B, H); self.b1 = param(H)
         self.Wo = param(H, NV); self.bo = param(NV)

@@ -3,20 +3,31 @@
 K keys and NV values. SET(k, v) stores value v under key k, GET(k) asks for
 the latest value of key k, and NOISE tokens carry no information. The model
 is scored only on GET tokens.
+
+The task "inc" adds INC(k), which raises the value of key k by 1 (modulo
+NV). The model must then change a remembered value instead of replacing it
+with one it has just read. train.main() sets TASK from --task before it
+builds a model; vocab_size() depends on it.
 """
 import numpy as np
 import torch
 
 K, NV, NNOISE = 4, 4, 4
-V = K * NV + K + NNOISE  # vocabulary size
+V = K * NV + K + NNOISE  # vocabulary size of the task "kv"
+TASK = "kv"
+
+
+def vocab_size():
+    return V + (K if TASK == "inc" else 0)
 
 
 def tok_set(k, v): return k * NV + v
 def tok_get(k): return K * NV + k
 def tok_noise(i): return K * NV + K + i
+def tok_inc(k): return V + k
 
 
-def is_noise(tok): return tok >= K * NV + K
+def is_noise(tok): return (tok >= K * NV + K) & (tok < V)
 
 
 def gen_episode(rng, length, mode):
@@ -24,7 +35,10 @@ def gen_episode(rng, length, mode):
 
     mode 0: a mixed stream of `length` tokens.
     mode 1: 2K sets (every key, then overwrites), `length` noise tokens, K gets.
+    With TASK "inc", see gen_episode_inc.
     """
+    if TASK == "inc":
+        return gen_episode_inc(rng, length, mode)
     tok, tgt = [], []
     val = [0] * K
     isset = [False] * K
@@ -46,6 +60,53 @@ def gen_episode(rng, length, mode):
             v = rng.integers(NV)
             val[k] = v
             tok.append(tok_set(k, v)); tgt.append(-1)
+        for _ in range(length):
+            tok.append(tok_noise(rng.integers(NNOISE))); tgt.append(-1)
+        for k in range(K):
+            tok.append(tok_get(k)); tgt.append(val[k])
+    return tok, tgt
+
+
+def gen_episode_inc(rng, length, mode):
+    """The task "inc": like gen_episode, with INC tokens.
+
+    mode 0: a mixed stream; each token is a SET (10%), an INC of a set key
+    (10%), a GET of a set key (15%), or NOISE.
+    mode 1: K sets, then 2K tokens that each set or increment a random key,
+    `length` noise tokens, K gets.
+    """
+    tok, tgt = [], []
+    val = [0] * K
+    isset = [False] * K
+    if mode == 0:
+        for _ in range(length):
+            u = rng.random()
+            if u < 0.10:
+                k, v = rng.integers(K), rng.integers(NV)
+                val[k], isset[k] = v, True
+                tok.append(tok_set(k, v)); tgt.append(-1)
+            elif u < 0.20 and any(isset):
+                k = rng.choice([i for i in range(K) if isset[i]])
+                val[k] = (val[k] + 1) % NV
+                tok.append(tok_inc(k)); tgt.append(-1)
+            elif u < 0.35 and any(isset):
+                k = rng.choice([i for i in range(K) if isset[i]])
+                tok.append(tok_get(k)); tgt.append(val[k])
+            else:
+                tok.append(tok_noise(rng.integers(NNOISE))); tgt.append(-1)
+    else:
+        for k in range(K):
+            v = rng.integers(NV)
+            val[k] = v
+            tok.append(tok_set(k, v)); tgt.append(-1)
+        for _ in range(2 * K):
+            k = rng.integers(K)
+            if rng.random() < 0.5:
+                val[k] = rng.integers(NV)
+                tok.append(tok_set(k, val[k])); tgt.append(-1)
+            else:
+                val[k] = (val[k] + 1) % NV
+                tok.append(tok_inc(k)); tgt.append(-1)
         for _ in range(length):
             tok.append(tok_noise(rng.integers(NNOISE))); tgt.append(-1)
         for k in range(K):

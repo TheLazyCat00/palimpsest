@@ -11,7 +11,7 @@ import time
 import numpy as np
 import torch
 
-from . import config
+from . import config, task
 from .models import MODELS
 from .task import gen_episode, make_batch
 
@@ -33,6 +33,8 @@ def evaluate(model, name, mode, length, neps, seed, device):
 
 def parse_args():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--task", choices=["kv", "inc"], default="kv",
+                    help="kv: set and get; inc: also INC tokens that raise a stored value by 1")
     ap.add_argument("--steps", type=int, default=2000, help="training updates")
     ap.add_argument("--batch", type=int, default=256, help="episodes per update")
     ap.add_argument("--lr", type=float, default=3e-3)
@@ -102,6 +104,7 @@ def main():
     a = parse_args()
     if a.threads: torch.set_num_threads(a.threads)
     config.MAXC = a.maxc
+    task.TASK = a.task
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
     dev = torch.device(a.device)
