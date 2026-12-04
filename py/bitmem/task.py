@@ -5,7 +5,7 @@ the latest value of key k, and NOISE tokens carry no information. The model
 is scored only on GET tokens.
 
 The task "inc" adds INC(k), which raises the value of key k by 1 (modulo
-NV). The model must then change a remembered value instead of replacing it
+NV). The task "inc-easy" is the same with fewer NOISE tokens and more GETs. The model must then change a remembered value instead of replacing it
 with one it has just read. train.main() sets TASK from --task before it
 builds a model; vocab_size() depends on it.
 """
@@ -18,7 +18,12 @@ TASK = "kv"
 
 
 def vocab_size():
-    return V + (K if TASK == "inc" else 0)
+    return V + (K if TASK in INC_MIX else 0)
+
+
+# mixed-stream thresholds of the INC tasks: a token is a SET below the first,
+# an INC below the second, a GET below the third, else NOISE
+INC_MIX = {"inc": (0.10, 0.20, 0.35), "inc-easy": (0.15, 0.30, 0.60)}
 
 
 def tok_set(k, v): return k * NV + v
@@ -37,7 +42,7 @@ def gen_episode(rng, length, mode):
     mode 1: 2K sets (every key, then overwrites), `length` noise tokens, K gets.
     With TASK "inc", see gen_episode_inc.
     """
-    if TASK == "inc":
+    if TASK in INC_MIX:
         return gen_episode_inc(rng, length, mode)
     tok, tgt = [], []
     val = [0] * K
@@ -70,8 +75,9 @@ def gen_episode(rng, length, mode):
 def gen_episode_inc(rng, length, mode):
     """The task "inc": like gen_episode, with INC tokens.
 
-    mode 0: a mixed stream; each token is a SET (10%), an INC of a set key
-    (10%), a GET of a set key (15%), or NOISE.
+    mode 0: a mixed stream; each token is a SET, an INC of a set key, a GET
+    of a set key, or NOISE, in the proportions INC_MIX[TASK] sets: 10%, 10%,
+    15% and 65% for "inc"; 15%, 15%, 30% and 40% for "inc-easy".
     mode 1: K sets, then 2K tokens that each set or increment a random key,
     `length` noise tokens, K gets.
     """
@@ -79,17 +85,18 @@ def gen_episode_inc(rng, length, mode):
     val = [0] * K
     isset = [False] * K
     if mode == 0:
+        p_set, p_inc, p_get = INC_MIX[TASK]
         for _ in range(length):
             u = rng.random()
-            if u < 0.10:
+            if u < p_set:
                 k, v = rng.integers(K), rng.integers(NV)
                 val[k], isset[k] = v, True
                 tok.append(tok_set(k, v)); tgt.append(-1)
-            elif u < 0.20 and any(isset):
+            elif u < p_inc and any(isset):
                 k = rng.choice([i for i in range(K) if isset[i]])
                 val[k] = (val[k] + 1) % NV
                 tok.append(tok_inc(k)); tgt.append(-1)
-            elif u < 0.35 and any(isset):
+            elif u < p_get and any(isset):
                 k = rng.choice([i for i in range(K) if isset[i]])
                 tok.append(tok_get(k)); tgt.append(val[k])
             else:

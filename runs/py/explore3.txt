@@ -1,0 +1,7 @@
+# Step 1 of the plan after the screen: rebuild against transform on the task
+# "inc-easy" (INC(k) raises a stored value by 1; ignoring INC scores 53.9%).
+# Quick settings, no memory cost. Each line: run name, then the py/train.py options.
+Z01-incez-rebuild         --task inc-easy --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model rebuild --flip-bias -30
+Z02-incez-rebuild-ab1     --task inc-easy --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model rebuild --flip-bias -30 --append-bias 1
+Z03-incez-transform-ab1   --task inc-easy --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model transform --separate-bits --isolate-bits --fixed-copy-grad --freeze-copy-gain --append-bias 1
+Z04-incez-frozenbits-ab1  --task inc-easy --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model transform --freeze-bits --append-bias 1
