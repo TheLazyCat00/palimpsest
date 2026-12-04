@@ -273,8 +273,10 @@ class BitMemTransform(BitMemRebuild):
 
     NEW = BitMemRebuild.NEW + ("copy_gain", "W2b", "b2b", "Wbits", "bbits")
 
-    def __init__(self, append_bias=0.0, keep_bias=1.0, copy_gain=3.0, separate_bits=False):
+    def __init__(self, append_bias=0.0, keep_bias=1.0, copy_gain=3.0, separate_bits=False,
+                 identity_copy=False):
         super().__init__(append_bias, -30.0, keep_bias, True)
+        self.identity_copy = identity_copy
         r = lambda *shape: torch.nn.Parameter(0.3 * torch.randn(*shape))
         H2 = 32
         self.separate_bits = separate_bits
@@ -300,7 +302,16 @@ class BitMemTransform(BitMemRebuild):
         exists = hard_gate(self.bk + proto + u @ self.wkeep)
         # new bits, computed for every live chunk
         ub = torch.tanh(x @ self.W2b + self.b2b) if self.separate_bits else u
-        new = hard_sign(self.copy_gain * mem + ub @ self.Wbits + self.bbits)
+        corr = ub @ self.Wbits + self.bbits
+        if self.identity_copy:
+            # forward: the same rounded bits; backward: the copy passes the
+            # gradient through unchanged (factor 1 per step, as in a residual
+            # connection), and the correction gets the gradient of tanh
+            hard = torch.where(self.copy_gain * mem + corr > 0, 1.0, -1.0)
+            t = torch.tanh(corr)
+            new = hard.detach() + (mem - mem.detach()) + (t - t.detach())
+        else:
+            new = hard_sign(self.copy_gain * mem + corr)
         lv = (alive.detach() > 0).float()[..., None]
         changed = ((new.detach() != mem.detach()).float() * lv * exists.detach()[..., None]).sum((1, 2))
         mem = lv * new + (1 - lv) * mem       # deleted slots keep their old bits
@@ -342,6 +353,8 @@ def main():
     ap.add_argument("--keep-bias", type=float, default=1.0, help="initial keep bias")
     ap.add_argument("--copy-gain", type=float, default=3.0, help="transform model: initial weight of the old bit")
     ap.add_argument("--separate-bits", action="store_true", help="transform model: own hidden layer for the new bits")
+    ap.add_argument("--identity-copy", action="store_true",
+                    help="transform model: the backward pass treats the copy of old bits as the identity")
     ap.add_argument("--flip-cost", type=float, default=0.0,
                     help="rebuild model: cost per flipped bit per step, constant from the first update")
     ap.add_argument("--no-keep-context", action="store_true", help="rebuild model: keep score without the context term")
@@ -362,7 +375,7 @@ def main():
     rng = np.random.default_rng(a.seed)
     dev = torch.device(a.device)
     if a.model == "transform":
-        model = BitMemTransform(a.append_bias, a.keep_bias, a.copy_gain, a.separate_bits)
+        model = BitMemTransform(a.append_bias, a.keep_bias, a.copy_gain, a.separate_bits, a.identity_copy)
     elif a.model == "rebuild":
         model = BitMemRebuild(a.append_bias, a.flip_bias, a.keep_bias, not a.no_keep_context)
     else:
