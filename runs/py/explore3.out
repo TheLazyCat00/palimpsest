@@ -1,0 +1,5 @@
+== Z01-incez-rebuild --task inc-easy --steps 600 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 100 --lstart 2 --lfull 3 --model rebuild --flip-bias -30
+seed 1: mixed_acc=37.2 mixed_mem=2.65 mixed_max=16 noise_app=0.821 gap_acc=35.5 gap_mem=6.65 gap_max=16 flips=0.00 train_s=130 eval_s=3
+seed 2: mixed_acc=33.8 mixed_mem=0.90 mixed_max=12 noise_app=0.061 gap_acc=33.0 gap_mem=0.60 gap_max=9 flips=0.00 train_s=128 eval_s=3
+seed 3: mixed_acc=33.9 mixed_mem=4.53 mixed_max=16 noise_app=0.990 gap_acc=34.2 gap_mem=12.19 gap_max=16 flips=0.00 train_s=129 eval_s=3
+seed 4: mixed_acc=36.9 mixed_mem=5.74 mixed_max=16 noise_app=0.759 gap_acc=35.0 gap_mem=14.55 gap_max=16 flips=0.00 train_s=126 eval_s=3
