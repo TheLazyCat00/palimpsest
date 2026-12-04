@@ -98,7 +98,8 @@ def hard_sign(logit):
 
 
 # ---- model ----
-D, B, H, MAXC = 16, 16, 32, 64
+D, B, H = 16, 16, 32
+MAXC = 64            # memory slots; main() sets it from --maxc
 
 
 class BitMem(torch.nn.Module):
@@ -283,6 +284,8 @@ def main():
     ap.add_argument("--lstart", type=float, default=0.5, help="fraction of training where the costs start ramping")
     ap.add_argument("--lfull", type=float, default=0.75, help="fraction of training where the costs reach their max")
     ap.add_argument("--gapmax", type=int, default=30, help="longest noise gap in long-gap training episodes")
+    ap.add_argument("--mixmax", type=int, default=80, help="mixed training episodes have 20 to mixmax-1 tokens")
+    ap.add_argument("--maxc", type=int, default=64, help="memory slots (the largest possible memory)")
     ap.add_argument("--append-bias", type=float, default=0.0, help="initial append gate bias")
     ap.add_argument("--model", choices=["prototype", "rebuild"], default="prototype",
                     help="prototype: per-chunk keep/delete; rebuild: chunks attend to each other, keep/delete and flip bits")
@@ -302,6 +305,8 @@ def main():
     a = ap.parse_args()
 
     if a.threads: torch.set_num_threads(a.threads)
+    global MAXC
+    MAXC = a.maxc
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
     dev = torch.device(a.device)
@@ -316,7 +321,7 @@ def main():
 
     t0 = time.time()
     for it in range(1, a.steps + 1):
-        eps = [gen_episode(rng, 20 + rng.integers(60), 0) if i % 2 == 0
+        eps = [gen_episode(rng, 20 + rng.integers(a.mixmax - 20), 0) if i % 2 == 0
                else gen_episode(rng, 2 + rng.integers(a.gapmax - 1), 1) for i in range(a.batch)]
         tok, tgt, valid = make_batch(eps, dev)
         ramp = min(max((it / a.steps - a.lstart) / (a.lfull - a.lstart), 0.0), 1.0)
