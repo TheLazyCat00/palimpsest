@@ -1,0 +1,4 @@
+# Full-length (2,000 updates) rebuild against transform on "inc-easy", the
+# open append gate, no memory cost. Each line: run name, then the py/train.py options.
+M-Z02-incez-rebuild-ab1    --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --lstart 2 --lfull 3 --append-bias 1 --model rebuild --flip-bias -30
+M-Z03-incez-transform-ab1  --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --lstart 2 --lfull 3 --append-bias 1 --model transform --separate-bits --isolate-bits --fixed-copy-grad --freeze-copy-gain
