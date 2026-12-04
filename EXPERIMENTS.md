@@ -643,3 +643,24 @@ settings, no memory cost (`runs/py/explore3.txt`).
 - Two runs pass 53.9%: Z02 seed 1 (69.2%) and Z03 seed 2 (58.4%). Most runs
   are still learning plain SET and GET after 600 updates, so full-length
   runs of Z02 and Z03 follow.
+
+**Full-length runs** (2,000 updates, `runs/py/explore4.txt`), both with
+`--append-bias 1`. Final 2k mixed accuracy, and the mixed accuracy of the
+progress evaluations (length 200) every 250 updates:
+
+| run | model | final, seeds 1–4 | mean | progress evaluations, best and last per seed |
+| --- | --- | --- | --- | --- |
+| M-Z02 | rebuild | 39.8, 55.4, 37.3, 62.6% | 48.8% | 69→40, 64→55, 64→37, 70→63% |
+| M-Z03 | transform | 42.8, 33.6, 55.2, 52.1% | 45.9% | 71→43, 78→34, 82→55, 53→52% |
+
+- Neither model wins at the end: the means differ by less than the seeds.
+- Training is unstable in both. Most runs peak between updates 1,000 and
+  1,500 and then lose 10 to 45 points. The transform model peaks higher
+  (78% and 82% on seeds 2 and 3, against at most 70% for the rebuild model)
+  and also falls further.
+- Most runs end with the memory at or near its 16 slots, since no memory
+  cost applies. Two causes fit the decline: a learning rate of 1e-2 that
+  stays constant to the end, and a full memory that blocks new appends.
+- The choice between the models therefore waits until training is
+  stable. The higher peaks are the transform model's first sign of an
+  advantage, on a task where values change.
