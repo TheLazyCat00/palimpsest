@@ -509,6 +509,40 @@ Logs: `runs/py/Q-T<n>-*-s*`.
   pass of the copy, with the forward pass identical to T5, costs 10 points.
 - The identity copy (T3, T4, T6) is worse than the straight-through copy.
 
+**Follow-up: what carries the damage.** Two more options isolate the
+remaining gradient paths:
+
+- `--freeze-copy-gain` keeps copy_gain at 3 and trains only the correction.
+- `--fixed-copy-grad` keeps the forward pass and gives the old bits the
+  gradient of tanh(copy_gain · old bit) without the correction, the same
+  memory path as with a frozen bit network. The correction keeps its own
+  gradient, tanh′(copy_gain · old bit + correction).
+
+All four runs use `--separate-bits --freeze-copy-gain`.
+
+| run | further options | 2k mixed accuracy, seeds 1–4 | mean | changed bits per step |
+| --- | --- | --- | --- | --- |
+| Q-T8 | `--isolate-bits` | 33.3, 37.4, 33.4, 46.0% | 37.5% | 0.04–2.34 |
+| Q-T9 | none | 29.6, 32.2, 31.5, 26.5% | 30.0% | 0.03–0.67 |
+| Q-T10 | `--isolate-bits --fixed-copy-grad` | 56.8, 52.8, 50.3, 52.5% | 53.1% | 0.52–2.71 |
+| Q-T11 | `--fixed-copy-grad` | 33.8, 35.6, 60.9, 27.8% | 39.5% | 0.10–1.00 |
+
+- A fixed copy_gain alone (T8) does not help: T8 changes about 0.05 bits
+  per step and still learns more slowly than T5 from the first evaluation.
+- T10 learns as well as the frozen bit network (T5, 50.5%) and close to the
+  rebuild model (56.9%), while it changes 0.5 to 2.7 bits per step. The bit
+  network's gradient damaged learning through two paths, and both must be
+  closed:
+  1. its inputs, which share the chunk attention, the embeddings and the
+     memory (closed by `--isolate-bits`);
+  2. the slope of the copy, which the correction changes. Near a flip the
+     slope grows and sends large gradients back through the memory into
+     earlier steps (closed by `--fixed-copy-grad`).
+- T10 does not beat the frozen bit network: the key-value task needs no
+  change inside a chunk, since deleting a chunk and appending a new one
+  already overwrites a value. Whether trained bit changes help needs a task
+  where a remembered value must change gradually, such as text.
+
 ## Refactor: the PyTorch code into a package
 
 The single file `py/bitmem.py` became the package `py/bitmem/`, run with
