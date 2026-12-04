@@ -14,6 +14,10 @@ Options:
 - isolate_bits: the bit network sees detached inputs, so its gradient trains
   only its own weights and reaches no shared part (use with separate_bits).
 - identity_copy: the backward pass treats the copy of old bits as the identity.
+- fixed_copy_grad: the gradient with respect to the old bits is that of
+  tanh(copy_gain * old), without the correction, so training the correction
+  does not change how gradients pass back through the memory. The forward
+  pass is unchanged, and the correction keeps its own gradient.
 """
 import torch
 
@@ -28,10 +32,11 @@ class Transform(Rebuild):
     BITS = ("copy_gain", "W2b", "b2b", "Wbits", "bbits")   # the bit network; --freeze-bits fixes them
 
     def __init__(self, append_bias=0.0, keep_bias=1.0, copy_gain=3.0, separate_bits=False,
-                 identity_copy=False, isolate_bits=False):
+                 identity_copy=False, isolate_bits=False, fixed_copy_grad=False):
         super().__init__(append_bias, -30.0, keep_bias, True)   # Wflip and bflip stay unused
         self.identity_copy = identity_copy
         self.isolate_bits = isolate_bits
+        self.fixed_copy_grad = fixed_copy_grad
         self.separate_bits = separate_bits
         self.copy_gain = torch.nn.Parameter(torch.full((B,), float(copy_gain)))
         self.W2b = param(B + D + B + B, H2); self.b2b = param(H2)    # used with separate_bits
@@ -52,6 +57,11 @@ class Transform(Rebuild):
             hard = torch.where(self.copy_gain * mem + corr > 0, 1.0, -1.0)
             t = torch.tanh(corr)
             new = hard.detach() + (mem - mem.detach()) + (t - t.detach())
+        elif self.fixed_copy_grad:
+            hard = torch.where(self.copy_gain * mem + corr > 0, 1.0, -1.0)
+            a = torch.tanh(self.copy_gain * mem)                  # the memory path, as with frozen bits
+            b = torch.tanh(self.copy_gain * mem.detach() + corr)  # the correction's path
+            new = hard + (a - a.detach()) + (b - b.detach())
         else:
             new = hard_sign(self.copy_gain * mem + corr)
         lv = (alive.detach() > 0).float()[..., None]

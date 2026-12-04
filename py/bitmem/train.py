@@ -55,6 +55,8 @@ def parse_args():
                     help="transform model: never train the bit correction (sanity check: then it copies like the rebuild model)")
     ap.add_argument("--freeze-copy-gain", action="store_true",
                     help="transform model: keep copy_gain at its initial value; train only the correction")
+    ap.add_argument("--fixed-copy-grad", action="store_true",
+                    help="transform model: the gradient through the old bits ignores the correction")
     ap.add_argument("--isolate-bits", action="store_true",
                     help="transform model: the bit network's inputs are detached (use with --separate-bits)")
     ap.add_argument("--identity-copy", action="store_true",
@@ -76,7 +78,7 @@ def parse_args():
 def make_model(a):
     if a.model == "transform":
         return MODELS["transform"](a.append_bias, a.keep_bias, a.copy_gain, a.separate_bits,
-                                   a.identity_copy, a.isolate_bits)
+                                   a.identity_copy, a.isolate_bits, a.fixed_copy_grad)
     if a.model == "rebuild":
         return MODELS["rebuild"](a.append_bias, a.flip_bias, a.keep_bias, not a.no_keep_context)
     return MODELS["prototype"](a.append_bias, a.keep_bias)
