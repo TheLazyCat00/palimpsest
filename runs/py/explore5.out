@@ -3,3 +3,8 @@ seed 1: mixed_acc=55.6 mixed_mem=13.74 mixed_max=16 noise_app=0.749 gap_acc=52.0
 seed 2: mixed_acc=83.9 mixed_mem=8.58 mixed_max=16 noise_app=0.996 gap_acc=70.2 gap_mem=5.77 gap_max=16 flips=0.00 train_s=359 eval_s=3
 seed 3: mixed_acc=50.5 mixed_mem=14.71 mixed_max=16 noise_app=0.317 gap_acc=64.8 gap_mem=15.40 gap_max=16 flips=0.00 train_s=355 eval_s=3
 seed 4: mixed_acc=49.2 mixed_mem=11.53 mixed_max=16 noise_app=0.745 gap_acc=47.0 gap_mem=11.82 gap_max=16 flips=0.00 train_s=358 eval_s=3
+== S02-transform-cos --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --model transform --separate-bits --isolate-bits --fixed-copy-grad --freeze-copy-gain --lstart 2 --lfull 3
+seed 1: mixed_acc=58.4 mixed_mem=10.29 mixed_max=16 noise_app=0.893 gap_acc=46.2 gap_mem=14.72 gap_max=16 flips=2.06 train_s=406 eval_s=4
+seed 2: mixed_acc=47.6 mixed_mem=11.07 mixed_max=16 noise_app=0.744 gap_acc=41.5 gap_mem=15.58 gap_max=16 flips=1.02 train_s=402 eval_s=4
+seed 3: mixed_acc=69.5 mixed_mem=7.70 mixed_max=16 noise_app=0.988 gap_acc=74.8 gap_mem=7.45 gap_max=16 flips=0.94 train_s=405 eval_s=4
+seed 4: mixed_acc=53.1 mixed_mem=10.41 mixed_max=16 noise_app=0.788 gap_acc=50.5 gap_mem=10.99 gap_max=16 flips=1.18 train_s=409 eval_s=4
