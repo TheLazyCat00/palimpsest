@@ -1,0 +1,5 @@
+== S01-rebuild-cos --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --model rebuild --flip-bias -30 --lstart 2 --lfull 3
+seed 1: mixed_acc=55.6 mixed_mem=13.74 mixed_max=16 noise_app=0.749 gap_acc=52.0 gap_mem=8.45 gap_max=16 flips=0.00 train_s=361 eval_s=3
+seed 2: mixed_acc=83.9 mixed_mem=8.58 mixed_max=16 noise_app=0.996 gap_acc=70.2 gap_mem=5.77 gap_max=16 flips=0.00 train_s=359 eval_s=3
+seed 3: mixed_acc=50.5 mixed_mem=14.71 mixed_max=16 noise_app=0.317 gap_acc=64.8 gap_mem=15.40 gap_max=16 flips=0.00 train_s=355 eval_s=3
+seed 4: mixed_acc=49.2 mixed_mem=11.53 mixed_max=16 noise_app=0.745 gap_acc=47.0 gap_mem=11.82 gap_max=16 flips=0.00 train_s=358 eval_s=3
