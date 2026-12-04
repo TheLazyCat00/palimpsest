@@ -8,3 +8,8 @@ seed 1: mixed_acc=37.2 mixed_mem=14.47 mixed_max=16 noise_app=0.337 gap_acc=58.5
 seed 2: mixed_acc=51.0 mixed_mem=8.07 mixed_max=16 noise_app=0.795 gap_acc=52.8 gap_mem=5.63 gap_max=16 flips=0.91 train_s=142 eval_s=4
 seed 3: mixed_acc=51.5 mixed_mem=4.09 mixed_max=14 noise_app=0.717 gap_acc=55.2 gap_mem=3.07 gap_max=11 flips=0.33 train_s=139 eval_s=4
 seed 4: mixed_acc=38.3 mixed_mem=7.54 mixed_max=16 noise_app=0.847 gap_acc=40.2 gap_mem=8.37 gap_max=16 flips=1.73 train_s=140 eval_s=4
+== X03-gain5 --model transform --steps 600 --maxc 16 --mixmax 50 --batch 64 --every 100 --separate-bits --isolate-bits --fixed-copy-grad --lr 1e-2 --lstart 2 --lfull 3 --freeze-copy-gain --copy-gain 5
+seed 1: mixed_acc=50.0 mixed_mem=3.01 mixed_max=16 noise_app=0.361 gap_acc=43.2 gap_mem=2.22 gap_max=16 flips=0.10 train_s=148 eval_s=4
+seed 2: mixed_acc=42.6 mixed_mem=10.42 mixed_max=16 noise_app=0.411 gap_acc=42.0 gap_mem=15.09 gap_max=16 flips=0.67 train_s=146 eval_s=4
+seed 3: mixed_acc=40.0 mixed_mem=4.40 mixed_max=16 noise_app=0.719 gap_acc=38.8 gap_mem=4.08 gap_max=16 flips=0.38 train_s=151 eval_s=4
+seed 4: mixed_acc=33.8 mixed_mem=0.78 mixed_max=7 noise_app=0.032 gap_acc=34.0 gap_mem=0.76 gap_max=13 flips=0.10 train_s=146 eval_s=4
