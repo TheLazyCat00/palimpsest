@@ -1,0 +1,2 @@
+== F="--task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --lstart 2 --lfull 3 --full-append evict"
+seed 1: seed 2: seed 3: seed 4: 
