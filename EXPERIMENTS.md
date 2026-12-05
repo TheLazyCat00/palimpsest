@@ -694,3 +694,34 @@ the decay from 1e-2 to 5e-4 (`runs/py/explore5.txt`). The append cost is
 - The append cost keeps fewer chunks on some seeds and costs about 7
   points.
 - The rebuild and transform models are still tied (59.8% against 57.2%).
+
+## Step 11: longer training episodes
+
+**Design.** As S01 and S02 of step 10, but training episodes are mixed
+streams of up to 200 tokens (`--mixmax 200`) instead of 50, and long-gap
+episodes have gaps of up to 30 tokens (`runs/py/explore6.txt`). An update
+takes about three times as long (32–36 minutes per 4-seed sweep on the
+CPU).
+
+| run | model | final 2k mixed accuracy, seeds 1–4 | mean | long gap, mean |
+| --- | --- | --- | --- | --- |
+| S01 | rebuild, episodes ≤ 50 | 55.6, 83.9, 50.5, 49.2% | 59.8% | 58.5% |
+| S02 | transform, episodes ≤ 50 | 58.4, 47.6, 69.5, 53.1% | 57.2% | 53.3% |
+| L01 | rebuild, episodes ≤ 200 | 62.1, 60.2, 46.4, 65.4% | 58.5% | 70.2% |
+| L02 | transform, episodes ≤ 200 | 60.6, 54.4, 26.6, 53.9% | 48.9% | 56.1% |
+
+- Longer episodes do not raise the mixed accuracy. They raise the
+  rebuild model's long-gap accuracy by about 12 points.
+- The progress curves show what causes the late drops. Each drop comes
+  with a full memory: L01 seed 3 holds 15.3 of 16 chunks on average at
+  update 1,250, the fraction of steps at the cap rises from 0.12 to 0.90,
+  appends on noise fall from 0.73 to 0.16, and accuracy on 200-token
+  streams falls from 80% to 50%. When the model deletes chunks again,
+  accuracy recovers (76% at update 1,500). L02 seed 3 swings the same way
+  three times and ends full (cap fraction 0.99, 26.6%).
+- A full memory blocks learning. The append step writes only into a free
+  slot (`models/prototype.py`), so at the cap an append writes nothing and
+  its gate and bits get no gradient. The model can only escape by learning
+  to delete, and nothing in the loss pushes it there directly.
+- Long test streams fail for the same reason: the failing seeds sit at the
+  cap on the 2,000-token stream (L01 seed 3: cap fraction 0.92).
