@@ -10,7 +10,8 @@ its bits in the slot, so the gradient can still report how keeping it would
 have changed later reads (see attention.attention_weights). An append writes
 into the free slot written longest ago, so a deleted chunk keeps supplying
 that gradient for as long as possible. With --full-append evict, an append
-into a full memory overwrites the live chunk written longest ago.
+into a full memory overwrites the live chunk written longest ago; with
+--full-append evict-low, the live chunk with the lowest keep score.
 """
 import torch
 import torch.nn.functional as F
@@ -63,7 +64,9 @@ class Prototype(torch.nn.Module):
     def rebuild(self, mem, alive, e, r):
         """Keep or delete each chunk on its own bits and the token. Returns the
         new mem, the new alive flags and the number of changed bits per row."""
-        keep = hard_gate(self.bk + self.proto_keep_score(mem, e))
+        logit = self.bk + self.proto_keep_score(mem, e)
+        self.keep_logit = logit.detach()
+        keep = hard_gate(logit)
         return mem, alive * keep, torch.zeros(mem.shape[0], device=mem.device)
 
     def step(self, st, x, t):
@@ -85,14 +88,17 @@ class Prototype(torch.nn.Module):
 
         # 4. APPEND into the free slot written longest ago. In a full memory,
         # config.FULL_APPEND decides: "drop" writes nothing; "evict" overwrites
-        # the live chunk written longest ago if the append gate is open.
+        # the live chunk written longest ago, "evict-low" the live chunk with
+        # the lowest keep score of this step's rebuild (self.keep_logit), if
+        # the append gate is open.
         g = hard_gate(inp @ self.Wa + self.ba)                 # [N]
         bits = hard_sign(inp @ self.Wc + self.bc)              # [N,B]
         free = alive.detach() == 0
         has_free = free.any(1, keepdim=True).float()           # [N,1]
         slot = torch.where(free, st["wtime"], torch.full_like(st["wtime"], 1e9)).argmin(1)
-        if config.FULL_APPEND == "evict":
-            slot = torch.where(has_free[:, 0] > 0, slot, st["wtime"].argmin(1))
+        if config.FULL_APPEND in ("evict", "evict-low"):
+            victim = st["wtime"].argmin(1) if config.FULL_APPEND == "evict" else self.keep_logit.argmin(1)
+            slot = torch.where(has_free[:, 0] > 0, slot, victim)
             onehot = F.one_hot(slot, config.MAXC).float()
         else:
             onehot = F.one_hot(slot, config.MAXC).float() * has_free

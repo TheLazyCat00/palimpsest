@@ -50,9 +50,10 @@ def parse_args():
     ap.add_argument("--gapmax", type=int, default=30, help="longest noise gap in long-gap training episodes")
     ap.add_argument("--mixmax", type=int, default=80, help="mixed training episodes have 20 to mixmax-1 tokens")
     ap.add_argument("--maxc", type=int, default=64, help="memory slots (the largest possible memory)")
-    ap.add_argument("--full-append", choices=["drop", "evict"], default="drop",
+    ap.add_argument("--full-append", choices=["drop", "evict", "evict-low"], default="drop",
                     help="an append into a full memory: drop writes nothing, evict overwrites "
-                         "the live chunk written longest ago")
+                         "the live chunk written longest ago, evict-low the live chunk with "
+                         "the lowest keep score")
     ap.add_argument("--append-bias", type=float, default=0.0, help="initial append gate bias")
     ap.add_argument("--model", choices=list(MODELS), default="prototype",
                     help="prototype: per-chunk keep/delete; rebuild: chunks attend to each other, "

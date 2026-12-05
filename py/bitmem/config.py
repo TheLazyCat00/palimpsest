@@ -9,4 +9,4 @@ B = 16     # bits per memory chunk
 H = 32     # hidden units of the prediction network
 H2 = 32    # hidden units of the per-chunk networks (rebuild, transform)
 MAXC = 64  # memory slots
-FULL_APPEND = "drop"   # append into a full memory: "drop" or "evict" (train.main sets it)
+FULL_APPEND = "drop"   # append into a full memory: "drop", "evict" or "evict-low" (train.main sets it)

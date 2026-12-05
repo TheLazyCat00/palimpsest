@@ -50,7 +50,9 @@ class Rebuild(Prototype):
         # near zero: the untrained model decides exactly like the prototype,
         # and training adds context
         ctx_term = u @ self.wkeep if self.keep_context else 0.0
-        keep = hard_gate(self.bk + self.proto_keep_score(mem, e) + ctx_term)   # [N,C]
+        logit = self.bk + self.proto_keep_score(mem, e) + ctx_term      # [N,C]
+        self.keep_logit = logit.detach()      # for --full-append evict-low
+        keep = hard_gate(logit)
         live = (alive.detach() > 0).float()
         flip = hard_gate(u @ self.Wflip + self.bflip) * live[..., None]  # [N,C,B]
         mem = mem * (1 - 2 * flip)            # XOR in the ±1 encoding: flipping negates a bit

@@ -1,0 +1,6 @@
+# Eviction by keep score (option A after step 12): as E01 and E02, but an
+# append into a full memory overwrites the live chunk with the lowest keep
+# score instead of the one written longest ago.
+# Each line: run name, then the py/train.py options.
+E03-rebuild-evictlow    --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --lstart 2 --lfull 3 --full-append evict-low --model rebuild --flip-bias -30
+E04-transform-evictlow  --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --lstart 2 --lfull 3 --full-append evict-low --model transform --separate-bits --isolate-bits --fixed-copy-grad --freeze-copy-gain

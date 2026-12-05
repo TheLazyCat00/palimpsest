@@ -45,7 +45,9 @@ class Transform(Rebuild):
 
     def rebuild(self, mem, alive, e, r):
         x, u = self.chunk_features(mem, alive, e, r)
-        exists = hard_gate(self.bk + self.proto_keep_score(mem, e) + u @ self.wkeep)
+        logit = self.bk + self.proto_keep_score(mem, e) + u @ self.wkeep
+        self.keep_logit = logit.detach()      # for --full-append evict-low
+        exists = hard_gate(logit)
         # new bits, computed for every live chunk
         xb = x.detach() if self.isolate_bits else x
         ub = torch.tanh(xb @ self.W2b + self.b2b) if self.separate_bits else u
