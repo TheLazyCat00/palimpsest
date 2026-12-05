@@ -3,7 +3,9 @@
 # Trains seeds 1-4 in parallel, one thread each, then prints their SUMMARY lines.
 name=$1; shift
 cd "$(dirname "$0")/../.."
-# PY defaults to the virtual environment with PyTorch, if there is one
+# PY defaults to a virtual environment with PyTorch, if there is one: the
+# repository's .venv (see README.md), or the one of the cloud sessions
+[ -x .venv/bin/python ] && : ${PY:=.venv/bin/python}
 [ -x /home/user/.venv-pt/bin/python ] && : ${PY:=/home/user/.venv-pt/bin/python}
 PY=${PY:-python}
 # logs grow in runs/py/running/ (ignored by git) and move to runs/py/ when done
