@@ -9,7 +9,8 @@ The memory is a fixed array of config.MAXC slots, each with an `alive` flag
 its bits in the slot, so the gradient can still report how keeping it would
 have changed later reads (see attention.attention_weights). An append writes
 into the free slot written longest ago, so a deleted chunk keeps supplying
-that gradient for as long as possible.
+that gradient for as long as possible. With --full-append evict, an append
+into a full memory overwrites the live chunk written longest ago.
 """
 import torch
 import torch.nn.functional as F
@@ -82,15 +83,24 @@ class Prototype(torch.nn.Module):
         # 3. REBUILD the existing chunks
         mem, alive, changed = self.rebuild(mem, alive, e, r)
 
-        # 4. APPEND into the free slot written longest ago
+        # 4. APPEND into the free slot written longest ago. In a full memory,
+        # config.FULL_APPEND decides: "drop" writes nothing; "evict" overwrites
+        # the live chunk written longest ago if the append gate is open.
         g = hard_gate(inp @ self.Wa + self.ba)                 # [N]
         bits = hard_sign(inp @ self.Wc + self.bc)              # [N,B]
         free = alive.detach() == 0
+        has_free = free.any(1, keepdim=True).float()           # [N,1]
         slot = torch.where(free, st["wtime"], torch.full_like(st["wtime"], 1e9)).argmin(1)
-        onehot = F.one_hot(slot, config.MAXC).float() * free.any(1, keepdim=True).float()
-        mem = mem * (1 - onehot[..., None]) + onehot[..., None] * bits[:, None, :]
-        alive = alive * (1 - onehot) + onehot * g[:, None]
-        wtime = torch.where(onehot > 0, torch.full_like(st["wtime"], float(t)), st["wtime"])
+        if config.FULL_APPEND == "evict":
+            slot = torch.where(has_free[:, 0] > 0, slot, st["wtime"].argmin(1))
+            onehot = F.one_hot(slot, config.MAXC).float()
+        else:
+            onehot = F.one_hot(slot, config.MAXC).float() * has_free
+        free_hot = onehot * has_free                           # free slot, written whatever g is
+        write = free_hot + (onehot - free_hot) * g[:, None]    # evicted slot, written only if g = 1
+        mem = mem * (1 - write[..., None]) + write[..., None] * bits[:, None, :]
+        alive = alive * (1 - free_hot) + free_hot * g[:, None]
+        wtime = torch.where(write > 0, torch.full_like(st["wtime"], float(t)), st["wtime"])
         appended = g * onehot.sum(1)
         return logits, dict(mem=mem, alive=alive, wtime=wtime), appended, changed
 
