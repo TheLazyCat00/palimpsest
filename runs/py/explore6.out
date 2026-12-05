@@ -1,0 +1,5 @@
+== L01-rebuild-mix200 --task inc-easy --steps 2000 --maxc 16 --gapmax 30 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --lstart 2 --lfull 3 --mixmax 200 --model rebuild --flip-bias -30
+seed 1: mixed_acc=62.1 mixed_mem=8.41 mixed_max=16 noise_app=0.986 gap_acc=66.2 gap_mem=7.33 gap_max=16 flips=0.00 train_s=1894 eval_s=4
+seed 2: mixed_acc=60.2 mixed_mem=6.72 mixed_max=16 noise_app=0.929 gap_acc=62.8 gap_mem=6.90 gap_max=16 flips=0.00 train_s=1899 eval_s=4
+seed 3: mixed_acc=46.4 mixed_mem=15.59 mixed_max=16 noise_app=0.229 gap_acc=84.8 gap_mem=10.96 gap_max=16 flips=0.00 train_s=1897 eval_s=4
+seed 4: mixed_acc=65.4 mixed_mem=8.89 mixed_max=16 noise_app=0.869 gap_acc=67.2 gap_mem=12.61 gap_max=16 flips=0.00 train_s=1890 eval_s=3
