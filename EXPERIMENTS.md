@@ -725,3 +725,28 @@ CPU).
   to delete, and nothing in the loss pushes it there directly.
 - Long test streams fail for the same reason: the failing seeds sit at the
   cap on the 2,000-token stream (L01 seed 3: cap fraction 0.92).
+
+## Step 12: eviction from a full memory
+
+**Design.** `--full-append evict`: an append into a full memory overwrites
+the live chunk written longest ago, so appends and their gradient never
+stop. Otherwise as S01 and S02 of step 10 (`runs/py/explore7.txt`).
+
+| run | model | final 2k mixed accuracy, seeds 1–4 | mean | long gap, seeds 1–4 | long gap, mean |
+| --- | --- | --- | --- | --- | --- |
+| S01 | rebuild, drop | 55.6, 83.9, 50.5, 49.2% | 59.8% | 52.0, 70.2, 64.8, 47.0% | 58.5% |
+| E01 | rebuild, evict | 71.8, 62.3, 58.3, 62.8% | 63.8% | 58.8, 32.0, 54.0, 35.8% | 45.2% |
+| S02 | transform, drop | 58.4, 47.6, 69.5, 53.1% | 57.2% | 46.2, 41.5, 74.8, 50.5% | 53.3% |
+| E02 | transform, evict | 66.2, 54.9, 50.7, 52.2% | 56.0% | 48.2, 42.2, 46.0, 25.8% | 40.6% |
+
+- Training is steadier. Training accuracy of every E01 seed rises to
+  between 65% and 80% at the end, with dips of at most 11 points, against
+  the 89% to 65% fall of S01 seed 1. No E01 seed ends below 58% on the
+  mixed stream, and the mean rises by 4 points; with seed variance of
+  about ±10 points, that rise is not yet clear.
+- The long-gap test gets worse by 13 points in both models. In the
+  1,000-token noise gap, a model that appends on noise (E01 seed 2 appends
+  on every noise token) now evicts the stored values, where a full memory
+  used to keep them. Eviction removes the trap but also any reason to
+  avoid appending junk.
+- The transform model does not gain.
