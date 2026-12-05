@@ -1,0 +1,5 @@
+== E01-rebuild-evict --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --lstart 2 --lfull 3 --full-append evict --model rebuild --flip-bias -30
+seed 1: mixed_acc=71.8 mixed_mem=11.82 mixed_max=16 noise_app=0.513 gap_acc=58.8 gap_mem=13.68 gap_max=16 flips=0.00 train_s=483 eval_s=4
+seed 2: mixed_acc=62.3 mixed_mem=8.61 mixed_max=16 noise_app=1.000 gap_acc=32.0 gap_mem=7.90 gap_max=16 flips=0.00 train_s=488 eval_s=4
+seed 3: mixed_acc=58.3 mixed_mem=11.05 mixed_max=16 noise_app=0.631 gap_acc=54.0 gap_mem=11.68 gap_max=16 flips=0.00 train_s=483 eval_s=4
+seed 4: mixed_acc=62.8 mixed_mem=13.02 mixed_max=16 noise_app=0.960 gap_acc=35.8 gap_mem=15.16 gap_max=16 flips=0.00 train_s=479 eval_s=4
