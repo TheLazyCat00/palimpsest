@@ -821,3 +821,28 @@ ago. Otherwise as E01 and E02 (`runs/py/explore8.txt`).
 - A likely cause: among the chunks a model keeps, the keep score has
   never had to rank them, and the argmin that picks the chunk to evict
   passes no gradient, so nothing trains that ranking.
+
+## Step 16: eviction by age with the append cost
+
+**Design.** As E01 and E02 (eviction by age), with the append cost of S03
+and S04: 0.05 per append, ramped from 30% to 90% of training
+(`runs/py/explore9.txt`).
+
+| run | model | final 2k mixed accuracy, seeds 1–4 | mean | long gap, seeds 1–4 | long gap, mean |
+| --- | --- | --- | --- | --- | --- |
+| E01 | rebuild, no cost | 71.8, 62.3, 58.3, 62.8% | 63.8% | 58.8, 32.0, 54.0, 35.8% | 45.2% |
+| E05 | rebuild, append cost | 51.4, 48.5, 70.3, 56.1% | 56.6% | 54.8, 45.2, 54.0, 50.5% | 51.1% |
+| E02 | transform, no cost | 66.2, 54.9, 50.7, 52.2% | 56.0% | 48.2, 42.2, 46.0, 25.8% | 40.6% |
+| E06 | transform, append cost | 53.4, 56.5, 44.3, 44.6% | 49.7% | 31.2, 44.0, 39.0, 38.5% | 38.2% |
+
+- The append cost does stop writes on noise: in the long-gap test the E05
+  seeds append on 0.4–2% of noise tokens, against up to 100% in E01. The
+  long-gap accuracy still rises only 6 points, to 51%, because the cost
+  also shrinks memory below what the task needs: E05 seeds 1 and 2 hold
+  about 3 chunks for 4 keys.
+- The cost lowers the mixed accuracy by 7 points in both models, as in
+  step 10, and the late ramp breaks training of E05 seed 1 (training
+  accuracy 84% at update 1,250, 59% at the end).
+- Best results so far on "inc-easy": E01 for the mixed stream (63.8%,
+  batch 64) and G-S01-b512-nocost for long gaps (77.5%, batch 512, no
+  eviction).
