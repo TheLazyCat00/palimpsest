@@ -774,3 +774,25 @@ runs/py/sweep.sh G-S01-b512 --task inc-easy --steps 2000 --maxc 16 --mixmax 50 -
 - An update takes 0.55 s on the GPU at batch 512 (1,110 s for 2,000
   updates), as the earlier timing predicted.
 - The logs are on the user's machine, not in the repository.
+
+## Step 14: batch 512 on the GPU, without the memory cost
+
+**Design.** S01 of step 10 at batch 512 instead of 64, on an RTX 5070; this
+time with `--lstart 2 --lfull 3`, as S01, so the batch size is the only
+difference.
+
+```
+runs/py/sweep.sh G-S01-b512-nocost --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 512 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --model rebuild --flip-bias -30 --lstart 2 --lfull 3 --device cuda
+```
+
+| run | batch | final 2k mixed accuracy, seeds 1–4 | mean | long gap, seeds 1–4 | long gap, mean |
+| --- | --- | --- | --- | --- | --- |
+| S01 | 64 | 55.6, 83.9, 50.5, 49.2% | 59.8% | 52.0, 70.2, 64.8, 47.0% | 58.5% |
+| G-S01-b512-nocost | 512 | 71.1, 45.1, 78.4, 55.8% | 62.6% | 93.2, 68.0, 89.2, 59.5% | 77.5% |
+
+- The larger batch raises the long-gap accuracy by 19 points, to 93% and
+  89% on seeds 1 and 3. The mixed accuracy rises by 3 points, within seed
+  variance.
+- The full-memory trap of step 11 remains: seed 2 holds 15.5 of 16 chunks
+  on the 2,000-token stream, appends on only 16% of noise tokens, and
+  scores 45.1%.
