@@ -846,3 +846,31 @@ and S04: 0.05 per append, ramped from 30% to 90% of training
 - Best results so far on "inc-easy": E01 for the mixed stream (63.8%,
   batch 64) and G-S01-b512-nocost for long gaps (77.5%, batch 512, no
   eviction).
+
+## Step 17: eviction by keep score at batch 512
+
+**Design.** E03 (rebuild, `--full-append evict-low`) at batch 512 instead
+of 64, on an RTX 5070.
+
+```
+runs/py/sweep.sh G-E03-b512 --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 512 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --model rebuild --flip-bias -30 --lstart 2 --lfull 3 --full-append evict-low --device cuda
+```
+
+| run | batch | full memory | final 2k mixed accuracy, seeds 1–4 | mean | long gap, seeds 1–4 | long gap, mean |
+| --- | --- | --- | --- | --- | --- | --- |
+| S01 | 64 | drop | 55.6, 83.9, 50.5, 49.2% | 59.8% | 52.0, 70.2, 64.8, 47.0% | 58.5% |
+| E03 | 64 | evict-low | 36.3, 59.2, 58.4, 37.7% | 47.9% | 48.2, 54.0, 57.8, 45.2% | 51.3% |
+| G-S01-b512-nocost | 512 | drop | 71.1, 45.1, 78.4, 55.8% | 62.6% | 93.2, 68.0, 89.2, 59.5% | 77.5% |
+| G-E03-b512 | 512 | evict-low | 49.4, 59.7, 74.7, 73.2% | 64.3% | 81.2, 68.2, 92.8, 78.0% | 80.1% |
+
+- At batch 512, eviction by keep score gives the best means so far on
+  both tests. Its lead over batch 512 without eviction (1.7 and 2.6
+  points) is within seed variance; its lead over E03 at batch 64 (16 and
+  29 points) is not.
+- The batch size matters more than the choice of eviction: at batch 64
+  eviction by keep score was the worst variant tested. A plausible reason
+  is the one given in step 15: the ranking of kept chunks gets no direct
+  gradient, and a larger batch averages away more of the noise in the
+  indirect one.
+- The weakest seed still fails with a full memory: seed 1 holds 15.3 of
+  16 chunks on the 2,000-token stream and scores 49.4%.
