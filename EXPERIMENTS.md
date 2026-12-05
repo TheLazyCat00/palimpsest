@@ -750,3 +750,27 @@ stop. Otherwise as S01 and S02 of step 10 (`runs/py/explore7.txt`).
   used to keep them. Eviction removes the trap but also any reason to
   avoid appending junk.
 - The transform model does not gain.
+
+## Step 13: batch 512 on the GPU, with the memory cost left on
+
+**Design.** S01 of step 10 at batch 512 instead of 64, run on an RTX 5070
+(`--device cuda`). The command lacked `--lstart 2 --lfull 3`, so unlike
+S01 it had the default memory cost: λ rises from 0 at 50% of training to
+0.005 at 75%. The run therefore differs from S01 in two ways, and does not
+measure the batch size alone.
+
+```
+runs/py/sweep.sh G-S01-b512 --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 512 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --model rebuild --flip-bias -30 --device cuda
+```
+
+| run | final 2k mixed accuracy, seeds 1–4 | mean | memory (chunks), seeds 1–4 | long gap, mean |
+| --- | --- | --- | --- | --- |
+| S01 (batch 64, no memory cost) | 55.6, 83.9, 50.5, 49.2% | 59.8% | 13.7, 8.6, 14.7, 11.5 | 58.5% |
+| G-S01-b512 | 39.9, 60.7, 59.6, 45.7% | 51.5% | 1.0, 4.8, 4.4, 3.4 | 55.6% |
+
+- The memory cost shrinks memory to 1–5 chunks. Seed 1 collapses to one
+  chunk and 39.9%; seeds 2 and 3 hold under 5 chunks and still reach 60%,
+  which S01 reaches with 9–15 chunks.
+- An update takes 0.55 s on the GPU at batch 512 (1,110 s for 2,000
+  updates), as the earlier timing predicted.
+- The logs are on the user's machine, not in the repository.
