@@ -796,3 +796,28 @@ runs/py/sweep.sh G-S01-b512-nocost --task inc-easy --steps 2000 --maxc 16 --mixm
 - The full-memory trap of step 11 remains: seed 2 holds 15.5 of 16 chunks
   on the 2,000-token stream, appends on only 16% of noise tokens, and
   scores 45.1%.
+
+## Step 15: eviction by keep score
+
+**Design.** `--full-append evict-low`: an append into a full memory
+overwrites the live chunk with the lowest keep score of this step's
+rebuild (each model's `keep_logit`), instead of the chunk written longest
+ago. Otherwise as E01 and E02 (`runs/py/explore8.txt`).
+
+| run | model | eviction | final 2k mixed accuracy, seeds 1–4 | mean | long gap, mean |
+| --- | --- | --- | --- | --- | --- |
+| E01 | rebuild | oldest | 71.8, 62.3, 58.3, 62.8% | 63.8% | 45.2% |
+| E03 | rebuild | lowest keep score | 36.3, 59.2, 58.4, 37.7% | 47.9% | 51.3% |
+| E02 | transform | oldest | 66.2, 54.9, 50.7, 52.2% | 56.0% | 40.6% |
+| E04 | transform | lowest keep score | 51.4, 62.0, 51.8, 53.6% | 54.7% | 48.3% |
+
+- Eviction by keep score is worse than eviction by age for the rebuild
+  model (−16 points) and no better for the transform model. Long gaps gain
+  6–8 points against eviction by age, but stay below the 58.5% of S01,
+  which does not evict.
+- The failure is again on long streams: E03 seeds 1 and 4 reach 81% and
+  68% training accuracy on episodes of at most 50 tokens, but 36% and 38%
+  on the 2,000-token stream, where they sit at the cap 87% of the time.
+- A likely cause: among the chunks a model keeps, the keep score has
+  never had to rank them, and the argmin that picks the chunk to evict
+  passes no gradient, so nothing trains that ranking.

@@ -1,0 +1,6 @@
+# Eviction by age plus the append cost (option B after step 12): as E01 and
+# E02, with the append cost of S03 and S04 (0.05, ramped from 30% to 90% of
+# training) against appends on noise.
+# Each line: run name, then the py/train.py options.
+E05-rebuild-evict-acost    --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --full-append evict --alpha-max 0.05 --lambda-max 0 --lstart 0.3 --lfull 0.9 --model rebuild --flip-bias -30
+E06-transform-evict-acost  --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --full-append evict --alpha-max 0.05 --lambda-max 0 --lstart 0.3 --lfull 0.9 --model transform --separate-bits --isolate-bits --fixed-copy-grad --freeze-copy-gain
