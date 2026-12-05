@@ -1,0 +1,5 @@
+== E03-rebuild-evictlow --task inc-easy --steps 2000 --maxc 16 --mixmax 50 --batch 64 --lr 1e-2 --every 250 --append-bias 1 --lr-decay cosine --lstart 2 --lfull 3 --full-append evict-low --model rebuild --flip-bias -30
+seed 1: mixed_acc=36.3 mixed_mem=15.65 mixed_max=16 noise_app=0.451 gap_acc=48.2 gap_mem=15.67 gap_max=16 flips=0.00 train_s=413 eval_s=3
+seed 2: mixed_acc=59.2 mixed_mem=11.87 mixed_max=16 noise_app=0.806 gap_acc=54.0 gap_mem=14.68 gap_max=16 flips=0.00 train_s=416 eval_s=4
+seed 3: mixed_acc=58.4 mixed_mem=8.26 mixed_max=16 noise_app=0.908 gap_acc=57.8 gap_mem=11.99 gap_max=16 flips=0.00 train_s=412 eval_s=3
+seed 4: mixed_acc=37.7 mixed_mem=15.52 mixed_max=16 noise_app=0.998 gap_acc=45.2 gap_mem=14.43 gap_max=16 flips=0.00 train_s=411 eval_s=4
