@@ -160,6 +160,10 @@ It implements the step above on a key-value task rather than on bytes:
   found, but only on some seeds (steps 6 and 8).
 
 **The main model is the rebuild model** (`py/bitmem/models/rebuild.py`).
+This choice is provisional. The transform model, which computes the new
+state instead of editing the old one, is the preferred design, and the
+rebuild model is main only because it scored higher so far. The open
+question "Transform at batch 512" below decides between the two.
 `runs/py/main.sh` holds its recipe: batch 512, 2,000 updates, learning rate
 1e-2 with a cosine decay, and eviction by keep score in a full memory. Its
 best run (`EXPERIMENTS.md` step 17) scores, as the mean of 4 seeds:
@@ -196,7 +200,8 @@ replaced it from step 3 on.
 - **The eviction rule:** whether eviction by keep score beats eviction of
   the oldest chunk (`--full-append evict`) at batch 512.
 - **Transform at batch 512:** whether the transform model catches up with
-  the rebuild model at the batch size the rebuild model needs.
+  the rebuild model at the batch size the rebuild model needs. If it does,
+  the transform model becomes the main model.
 - **Growth per step:** whether one append per step is enough, or whether
   each chunk should also be able to split in two.
 - **Chunk order:** whether attention should see each chunk's position in

@@ -9,7 +9,9 @@ models on small synthetic key-value tasks, the stage before text.
 ## Start here
 
 - **The main model is the rebuild model**, `py/bitmem/models/rebuild.py`.
-  `py/train.py` trains it with gradients.
+  `py/train.py` trains it with gradients. The choice is provisional: the
+  transform model is the preferred design, and becomes the main model if it
+  catches up at batch 512 (`DESIGN.md`, [Status](DESIGN.md#status)).
 - **`runs/py/main.sh` trains the main model** with its current recipe, for
   seeds 1–4.
 - **The current results and the next tasks** are in `DESIGN.md`, sections
