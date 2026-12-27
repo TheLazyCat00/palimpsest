@@ -1,4 +1,5 @@
 #!/bin/sh
+# The C prototype (bitmem.c). The PyTorch scripts are in runs/py/.
 # Usage: runs/sweep.sh <name> <gens> [VAR=value ...]
 # Trains seeds 1-4 in parallel (one thread each) with EVAL=quick, then prints
 # one table row per seed from the SUMMARY lines.

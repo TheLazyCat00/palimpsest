@@ -1,4 +1,5 @@
-"""The key-value task, the same as in bitmem.c.
+"""The key-value tasks. The task "kv" is the task of bitmem.c; the main
+recipe trains on "inc-easy".
 
 K keys and NV values. SET(k, v) stores value v under key k, GET(k) asks for
 the latest value of key k, and NOISE tokens carry no information. The model

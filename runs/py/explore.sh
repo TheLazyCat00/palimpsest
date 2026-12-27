@@ -3,8 +3,8 @@
 # Runs runs/py/sweep.sh once per line of the list file. A line holds a run
 # name and its py/train.py options; lines starting with # are skipped. A
 # configuration whose four logs already exist is skipped, so the script can
-# resume after a restart. After each configuration it commits and pushes the
-# logs, and appends the sweep's output to runs/py/<list name>.out.
+# resume after a restart. After each configuration it commits the logs,
+# pushes them to the current branch, and appends the sweep's output to runs/py/<list name>.out.
 cd "$(dirname "$0")/../.."
 list=$1
 out=runs/py/$(basename "$list" .txt).out
@@ -16,6 +16,6 @@ while read -r name opts; do
   git commit -qm "Explore: $name
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01Q63TQjveeZaSNGToPrjspX" && git push -q origin main
+Claude-Session: https://claude.ai/code/session_01Q63TQjveeZaSNGToPrjspX" && git push -q origin HEAD
 done < runs/py/running/explore-list.$$
 rm runs/py/running/explore-list.$$
