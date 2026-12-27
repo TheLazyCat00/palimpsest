@@ -1,4 +1,7 @@
-"""Train a memory model on the key-value task with gradients.
+"""Train a memory model on a key-value task with gradients.
+
+runs/py/main.sh trains the main model (--model rebuild) with its recipe;
+the defaults below train the prototype model on the task "kv".
 
 Every decision is hard in the forward pass (real bits, deletions, appends);
 the backward pass uses the straight-through estimator. The loss is
@@ -56,8 +59,9 @@ def parse_args():
                          "the lowest keep score")
     ap.add_argument("--append-bias", type=float, default=0.0, help="initial append gate bias")
     ap.add_argument("--model", choices=list(MODELS), default="prototype",
-                    help="prototype: per-chunk keep/delete; rebuild: chunks attend to each other, "
-                         "keep/delete and flip bits; transform: new bits for every chunk")
+                    help="rebuild (the main model): chunks attend to each other, keep/delete "
+                         "and flip bits; transform (an alternative): new bits for every chunk; "
+                         "prototype (the baseline): per-chunk keep/delete")
     ap.add_argument("--flip-bias", type=float, default=-2.0, help="initial flip bias (rebuild model)")
     ap.add_argument("--keep-bias", type=float, default=1.0, help="initial keep bias")
     ap.add_argument("--copy-gain", type=float, default=3.0, help="transform model: initial weight of the old bit")

@@ -1,4 +1,5 @@
-"""The rebuild stage from DESIGN.md: chunks attend over each other.
+"""The rebuild model, the main model: chunks attend over each other.
+runs/py/main.sh holds its current recipe.
 
 Each chunk attends over the live chunks, then a small network on
 [chunk; token; context; read] adds to the prototype's keep score and decides

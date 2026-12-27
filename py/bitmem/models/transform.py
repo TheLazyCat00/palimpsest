@@ -1,4 +1,5 @@
-"""The transform model: computes the new state instead of editing the old one.
+"""The transform model, an alternative to the main model (rebuild.py): it
+computes the new state instead of editing the old one.
 
 For every slot, the model computes a full new chunk: 16 new bits and an
 `exists` decision (the keep gate). New bit j of a chunk is

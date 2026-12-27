@@ -1,11 +1,24 @@
 # bitmem experiment log
 
 This log records each training change to bitmem, the command that measured
-it, and the results. Every run is reproducible: the program seeds its RNG
-with a constant, and each antithetic pair evaluates the same episodes
-whatever thread runs it.
+it, and the results. Steps 1 and 2 train the C prototype `bitmem.c` with
+evolution strategies; from step 3 on, the runs train the PyTorch models in
+`py/bitmem/` with gradients. `README.md` names the main model, and
+`DESIGN.md` ("Status") summarises where the results stand.
 
-## How to run
+## How to run the PyTorch models (step 3 on)
+
+`runs/py/sweep.sh <name> [py/train.py options]` trains seeds 1–4 and writes
+`runs/py/<name>-s1.log` to `-s4.log`; `runs/py/main.sh <name>` does the same
+with the recipe of the main model. `runs/py/explore.sh <list>` runs one
+sweep per line of a list file (`runs/py/explore*.txt`) and commits each
+finished run. `python py/train.py --help` lists the options. Every run is
+reproducible: `--seed` seeds both PyTorch and the episode generator.
+
+## How to run the C prototype (steps 1 and 2)
+
+Every run is reproducible: the program seeds its RNG with a constant, and
+each antithetic pair evaluates the same episodes whatever thread runs it.
 
 ```bash
 gcc -O3 -march=native -fopenmp bitmem.c -o bitmem -lm

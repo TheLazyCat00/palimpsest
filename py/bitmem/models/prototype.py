@@ -1,4 +1,6 @@
-"""The prototype model from bitmem.c, trained with gradients.
+"""The prototype model: the model of bitmem.c, trained with gradients. It is
+the baseline and the base class of the main model (rebuild.py) and of the
+transform model.
 
 One step reads the memory, predicts, rebuilds the existing chunks and may
 append one chunk. Every decision is hard in the forward pass; the backward
