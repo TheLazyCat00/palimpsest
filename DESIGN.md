@@ -156,8 +156,8 @@ It implements the step above on a key-value task rather than on bytes:
 - The memory has 16 slots.
 - The main recipe trains without a memory cost. On "inc-easy", every cost
   tried so far lowered accuracy (`EXPERIMENTS.md` steps 10, 13 and 16). On
-  the plain key-value task, an append cost gave the cleanest memory found
-  so far, on one seed of four (step 6).
+  the plain key-value task, an append cost gave the cleanest memories
+  found, but only on some seeds (steps 6 and 8).
 
 **The main model is the rebuild model** (`py/bitmem/models/rebuild.py`).
 `runs/py/main.sh` holds its recipe: batch 512, 2,000 updates, learning rate
@@ -169,23 +169,27 @@ best run (`EXPERIMENTS.md` step 17) scores, as the mean of 4 seeds:
 | mixed stream of 2,000 tokens | 64.3% | 25% |
 | 1,000-token noise gap | 80.1% | 25% |
 
-The weakest seed scores 49.4% on the mixed stream: it fills the memory and
-stops writing useful chunks. Seeds differ by about ±10 points, so a
+The same recipe without eviction scores 62.6% and 77.5% (step 14); that
+difference is within seed variance, so the choice of eviction rule is still
+open. The weakest seed scores 49.4% on the mixed stream: it holds 15.3 of
+16 chunks on average and fails with a full memory. Seeds differ by about ±10 points, so a
 comparison needs 4 seeds or more.
 
 Two other models share the same read, predict and append stages:
 
 - The **prototype** model (`py/bitmem/models/prototype.py`) decides keep or
   delete from each chunk's own bits and the token alone. It is the baseline
-  and the base class of the other two.
+  and the base class of the rebuild model; the transform model extends
+  the rebuild model.
 - The **transform** model (`py/bitmem/models/transform.py`) computes every
   chunk of the new state anew: new bits from the old bits plus a learned
   correction, and an `exists` decision. It scored below the rebuild model
-  in five of six comparisons at batch 64, and has not run at batch 512.
+  in 7 of 8 comparisons on "inc-easy" at batch 64 (steps 9 to 16), and has
+  not run at batch 512.
 
 `bitmem.c` is the first prototype, in C, trained with evolution strategies.
-`EXPERIMENTS.md` steps 1 and 2 record its results; the PyTorch code replaced
-it from step 3 on.
+`EXPERIMENTS.md` steps 1, 1b and 2 record its results; the PyTorch code
+replaced it from step 3 on.
 
 ## Open questions
 
@@ -204,7 +208,7 @@ it from step 3 on.
 
 1. **Make training faster.** One update runs about 50,000 small PyTorch
    operations, so the GPU waits on Python, and a run of four seeds takes
-   18 minutes. Recording one update as a CUDA graph and replaying it
+   about 19 minutes (`EXPERIMENTS.md` step 18). Recording one update as a CUDA graph and replaying it
    should cut that several times.
 2. **Settle the open questions on the key-value task:** the eviction rule,
    and the transform model at batch 512. Then fix the recipe in

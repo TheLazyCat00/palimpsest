@@ -1,4 +1,7 @@
 /*
+ * The first prototype, trained with evolution strategies. The PyTorch code in
+ * py/bitmem/ replaced it; README.md names the main model.
+ *
  * bitmem.c — a recurrent model whose ONLY memory is a variable-length list of
  * bit-packed chunks (uint16_t). No hidden vector survives between steps.
  *

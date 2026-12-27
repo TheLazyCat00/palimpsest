@@ -1,7 +1,7 @@
 # bitmem experiment log
 
 This log records each training change to bitmem, the command that measured
-it, and the results. Steps 1 and 2 train the C prototype `bitmem.c` with
+it, and the results. Steps 1, 1b and 2 train the C prototype `bitmem.c` with
 evolution strategies; from step 3 on, the runs train the PyTorch models in
 `py/bitmem/` with gradients. `README.md` names the main model, and
 `DESIGN.md` ("Status") summarises where the results stand.
@@ -12,10 +12,12 @@ evolution strategies; from step 3 on, the runs train the PyTorch models in
 `runs/py/<name>-s1.log` to `-s4.log`; `runs/py/main.sh <name>` does the same
 with the recipe of the main model. `runs/py/explore.sh <list>` runs one
 sweep per line of a list file (`runs/py/explore*.txt`) and commits each
-finished run. `python py/train.py --help` lists the options. Every run is
-reproducible: `--seed` seeds both PyTorch and the episode generator.
+finished run and pushes it to the current branch. `python py/train.py --help`
+lists the options. On the CPU every run is reproducible: `--seed` seeds both
+PyTorch and the episode generator. Runs on the GPU have not been checked
+for reproducibility.
 
-## How to run the C prototype (steps 1 and 2)
+## How to run the C prototype (steps 1, 1b and 2)
 
 Every run is reproducible: the program seeds its RNG with a constant, and
 each antithetic pair evaluates the same episodes whatever thread runs it.
@@ -887,3 +889,34 @@ runs/py/sweep.sh G-E03-b512 --task inc-easy --steps 2000 --maxc 16 --mixmax 50 -
   indirect one.
 - The weakest seed still fails with a full memory: seed 1 holds 15.3 of
   16 chunks on the 2,000-token stream and scores 49.4%.
+
+## Step 18: where the time of an update goes
+
+**Design.** `runs/py/time_update.py <batch> [--profile]` times training
+updates of the main model's settings on the CPU with one thread, and
+counts the PyTorch operations of one update with the PyTorch profiler.
+
+```
+python runs/py/time_update.py 64 --profile
+python runs/py/time_update.py 512
+```
+
+| batch | forward | backward | per update |
+| --- | --- | --- | --- |
+| 64 | 0.12–0.13 s | 0.14–0.15 s | 0.26–0.29 s |
+| 512 | 0.39–0.58 s | 0.53–0.77 s | 0.92–1.34 s |
+
+The ranges come from two measurements on different days in the cloud
+session.
+
+- One update runs about 50,000 PyTorch operations (nested ones included)
+  for episodes of 49 tokens: about 1,000 per token. Each operation works on
+  tensors of a few hundred to a few thousand numbers.
+- On the GPU, launching the operations costs more than computing them:
+  batch 512 takes 0.55 s per update on an RTX 5070 (step 13), little more
+  than the 0.48 s that batch 64 took there. A run of four seeds on the GPU
+  takes about 19 minutes (1,100 s of training per seed, all four seeds at
+  once).
+- On a 4-core CPU, with one seed per core, a run of four seeds at batch 512
+  takes about 30 to 45 minutes of training; at batch 64, about 6 minutes
+  (S01 of step 10: 360 s).

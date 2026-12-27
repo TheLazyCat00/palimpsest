@@ -7,7 +7,7 @@ its recipe.
 - Transform (alternative): the model computes every chunk of the new state:
   new bits for each chunk plus an `exists` decision.
 - Prototype (baseline): each chunk is kept or deleted on its own bits and
-  the token. The other two models extend this class.
+  the token. Rebuild extends this class, and Transform extends Rebuild.
 
 All three read, predict and append the same way; they differ only in
 `rebuild`, the stage that turns the old chunks into the new ones.
